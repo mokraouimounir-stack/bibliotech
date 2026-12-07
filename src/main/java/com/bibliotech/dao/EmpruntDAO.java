@@ -41,8 +41,10 @@ public class EmpruntDAO implements GenericDAO<Emprunt, Long> {
             "DELETE FROM emprunt WHERE id = ?";
 
     // Requêtes de la transaction "emprunter"
+    // BONUS 1 : "FOR UPDATE" verrouille la ligne du livre jusqu'au commit/rollback.
+    // Un 2e emprunt simultané sur le même livre ATTEND ici, puis lit le vrai stock.
     private static final String SQL_LIRE_STOCK =
-            "SELECT exemplaires_disponibles FROM livre WHERE id = ?";
+            "SELECT exemplaires_disponibles FROM livre WHERE id = ? FOR UPDATE";
     private static final String SQL_DECREMENTER =
             "UPDATE livre SET exemplaires_disponibles = exemplaires_disponibles - 1 WHERE id = ?";
 
@@ -151,7 +153,7 @@ public class EmpruntDAO implements GenericDAO<Emprunt, Long> {
 
     /**
      * Dans UNE SEULE transaction :
-     * 1. vérifie que le livre existe et qu'il reste un exemplaire,
+     * 1. vérifie que le livre existe et qu'il reste un exemplaire (ligne verrouillée : FOR UPDATE),
      * 2. retire 1 exemplaire disponible,
      * 3. ajoute l'emprunt (statut EN_COURS).
      * Si une étape échoue, tout est annulé (rollback).
@@ -160,7 +162,7 @@ public class EmpruntDAO implements GenericDAO<Emprunt, Long> {
         try (Connection conn = DatabaseConnection.get()) {
             conn.setAutoCommit(false);              // début de la transaction
             try {
-                // 1. Vérification du stock
+                // 1. Vérification du stock (la ligne du livre est verrouillée jusqu'au commit)
                 int disponibles;
                 try (PreparedStatement ps = conn.prepareStatement(SQL_LIRE_STOCK)) {
                     ps.setLong(1, livreId);
@@ -174,6 +176,8 @@ public class EmpruntDAO implements GenericDAO<Emprunt, Long> {
                 if (disponibles <= 0) {
                     throw new LivreIndisponibleException(livreId);
                 }
+
+                apresVerificationStock();           // ne fait rien (sauf dans le test du bonus 1)
 
                 // 2. On retire un exemplaire
                 try (PreparedStatement ps = conn.prepareStatement(SQL_DECREMENTER)) {
@@ -191,9 +195,9 @@ public class EmpruntDAO implements GenericDAO<Emprunt, Long> {
                     ps.executeUpdate();
                 }
 
-                conn.commit();                      // tout s'est bien passé : on valide
+                conn.commit();                      // tout s'est bien passé : on valide (et on libère le verrou)
             } catch (SQLException | RuntimeException e) {
-                conn.rollback();                    // une erreur : on annule TOUT
+                conn.rollback();                    // une erreur : on annule TOUT (et on libère le verrou)
                 throw e;
             }
         } catch (SQLException e) {
@@ -238,6 +242,12 @@ public class EmpruntDAO implements GenericDAO<Emprunt, Long> {
         } catch (SQLException e) {
             throw new DAOException("Impossible d'enregistrer le retour", e);
         }
+    }
+
+    // ================= Bonus 1 =================
+
+    /** Ne fait rien en temps normal. Le test du bonus 1 le redéfinit pour ralentir l'emprunt. */
+    protected void apresVerificationStock() {
     }
 
     // ================= utilitaires =================
