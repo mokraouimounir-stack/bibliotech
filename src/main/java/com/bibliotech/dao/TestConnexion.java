@@ -1,39 +1,47 @@
 package com.bibliotech.dao;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.ResultSetMetaData;
-import java.sql.SQLException;
+import com.bibliotech.model.Emprunt;
+import com.bibliotech.model.PenaliteCalculator;
 
 public class TestConnexion {
 
-    public static void main(String[] args) throws SQLException {
-        String sql = "SELECT * FROM livre WHERE id < ?";
+    public static void main(String[] args) {
+        LivreDAO livreDAO = new LivreDAO();
+        EmpruntDAO empruntDAO = new EmpruntDAO();
 
-        try (Connection c = DatabaseConnection.get();
-             PreparedStatement ps = c.prepareStatement(sql)) {
+        System.out.println("Stock d'Effective Java AVANT : "
+                + livreDAO.findById(1L).orElseThrow().exemplairesDisponibles());
 
-            ps.setInt(1, 4);
+        // 1er emprunt : doit réussir (il reste 1 exemplaire)
+        empruntDAO.enregistrerEmprunt(1L, 1L, 14);
+        System.out.println("1er emprunt : OK");
+        System.out.println("Stock APRÈS : "
+                + livreDAO.findById(1L).orElseThrow().exemplairesDisponibles());
 
-            try (ResultSet result = ps.executeQuery()) {
-                ResultSetMetaData meta = result.getMetaData();
+        // 2e emprunt : doit échouer (plus d'exemplaire)
+        try {
+            empruntDAO.enregistrerEmprunt(1L, 2L, 14);
+            System.out.println("2e emprunt : OK ?! (ne devrait pas arriver)");
+        } catch (LivreIndisponibleException e) {
+            System.out.println("2e emprunt refusé : " + e.getMessage());
+        }
 
-                System.out.println("\n** Colonnes de la table livre **");
-                for (int i = 1; i <= meta.getColumnCount(); i++) {
-                    System.out.println(meta.getColumnName(i).toUpperCase()
-                            + "\t" + meta.getColumnTypeName(i).toUpperCase()
-                            + "\t" + meta.getColumnClassName(i));
-                }
+        // Emprunts en retard
+        System.out.println("\n=== Emprunts en retard (findEnRetard) ===");
+        for (Emprunt e : empruntDAO.findEnRetard()) {
+            System.out.println("Emprunt n°" + e.id() + " | livre " + e.livreId()
+                    + " | statut " + e.statut()
+                    + " | pénalité " + PenaliteCalculator.calculerPenalite(e.statut()) + " €");
+        }
 
-                System.out.println("\n** Lignes **");
-                while (result.next()) {
-                    for (int i = 1; i <= meta.getColumnCount(); i++) {
-                        System.out.print(String.valueOf(result.getObject(i)) + "\t| ");
-                    }
-                    System.out.println("\n---------------------------------------");
-                }
+        // On rend le livre pour remettre la base comme avant
+        for (Emprunt e : empruntDAO.findAll()) {
+            if (e.livreId() == 1L && e.dateRetourEffective() == null) {
+                empruntDAO.enregistrerRetour(e.id());
+                System.out.println("\nRetour de l'emprunt n°" + e.id() + " : OK");
             }
         }
+        System.out.println("Stock FINAL : "
+                + livreDAO.findById(1L).orElseThrow().exemplairesDisponibles());
     }
 }
