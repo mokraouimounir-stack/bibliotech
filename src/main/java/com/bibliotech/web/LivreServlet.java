@@ -16,7 +16,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * GET  /livres               liste
+ * GET  /livres               liste (+ recherche ?q=)
  * GET  /livres/{id}          détail
  * GET  /livres/nouveau       formulaire de création
  * POST /livres               création
@@ -38,10 +38,16 @@ public class LivreServlet extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp)
             throws ServletException, IOException {
+        req.setCharacterEncoding("UTF-8");
         String path = req.getPathInfo();
 
-        if (path == null || path.equals("/")) {                       // GET /livres
-            req.setAttribute("livres", livreDAO.findAll());
+        if (path == null || path.equals("/")) {                       // GET /livres (+ ?q=)
+            String q = req.getParameter("q");
+            if (q == null || q.isBlank()) {
+                req.setAttribute("livres", livreDAO.findAll());
+            } else {
+                req.setAttribute("livres", livreDAO.findByTitre(q.trim()));   // Bonus 2 : recherche
+            }
             req.getRequestDispatcher("/WEB-INF/livres/list.jsp").forward(req, resp);
 
         } else if (path.equals("/nouveau")) {                         // GET /livres/nouveau
@@ -101,7 +107,6 @@ public class LivreServlet extends HttpServlet {
     /** Création (id == null) ou modification (id != null). */
     private void enregistrer(HttpServletRequest req, HttpServletResponse resp, Long id)
             throws ServletException, IOException {
-        // On garde la saisie telle quelle, pour la réafficher en cas d'erreur
         Map<String, String> form = new LinkedHashMap<>();
         for (String champ : CHAMPS) {
             String valeur = req.getParameter(champ);
@@ -128,7 +133,6 @@ public class LivreServlet extends HttpServlet {
         }
 
         if (!errors.isEmpty()) {
-            // Rien n'est enregistré : on réaffiche le formulaire avec la saisie et les erreurs
             afficherFormulaire(req, resp, id, form, errors);
             return;
         }
