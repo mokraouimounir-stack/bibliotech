@@ -1,6 +1,7 @@
 package com.bibliotech.dao;
 
 import com.bibliotech.model.Emprunt;
+import com.bibliotech.model.EmpruntDetail;
 import com.bibliotech.model.StatutEmprunt;
 
 import java.sql.Connection;
@@ -24,6 +25,12 @@ public class EmpruntDAO implements GenericDAO<Emprunt, Long> {
     private static final String SQL_FIND_EN_RETARD =
             "SELECT * FROM emprunt WHERE date_retour_effective IS NULL AND date_retour_prevue < ? "
           + "ORDER BY date_retour_prevue";
+    private static final String SQL_FIND_EN_COURS_DETAILS =
+            "SELECT e.*, l.titre, et.prenom, et.nom FROM emprunt e "
+          + "JOIN livre l ON l.id = e.livre_id "
+          + "JOIN etudiant et ON et.id = e.etudiant_id "
+          + "WHERE e.date_retour_effective IS NULL "
+          + "ORDER BY e.date_retour_prevue";
     private static final String SQL_INSERT =
             "INSERT INTO emprunt (livre_id, etudiant_id, date_emprunt, date_retour_prevue, "
           + "date_retour_effective, statut) VALUES (?, ?, ?, ?, ?, ?)";
@@ -122,6 +129,24 @@ public class EmpruntDAO implements GenericDAO<Emprunt, Long> {
         }
     }
 
+    // ================= Pour la page /emprunts (Partie B) =================
+
+    /** Emprunts non rendus, avec le titre du livre et le nom de l'étudiant. */
+    public List<EmpruntDetail> findEnCoursAvecDetails() {
+        try (Connection c = DatabaseConnection.get();
+             PreparedStatement ps = c.prepareStatement(SQL_FIND_EN_COURS_DETAILS);
+             ResultSet rs = ps.executeQuery()) {
+            List<EmpruntDetail> liste = new ArrayList<>();
+            while (rs.next()) {
+                liste.add(new EmpruntDetail(mapper(rs), rs.getString("titre"),
+                        rs.getString("prenom") + " " + rs.getString("nom")));
+            }
+            return liste;
+        } catch (SQLException e) {
+            throw new DAOException("Impossible de lister les emprunts en cours", e);
+        }
+    }
+
     // ================= C.3 : transaction "emprunter" =================
 
     /**
@@ -176,7 +201,7 @@ public class EmpruntDAO implements GenericDAO<Emprunt, Long> {
         }
     }
 
-    // ================= Retour d'un livre (pour EmpruntServlet) =================
+    // ================= Retour d'un livre =================
 
     /** Marque l'emprunt comme rendu et remet 1 exemplaire disponible, en une transaction. */
     public void enregistrerRetour(long empruntId) {
