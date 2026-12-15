@@ -15,159 +15,180 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Contrôleur du catalogue. Il ne connaît que LivreService :
- * aucune transaction, aucun import jakarta.persistence ici.
+ * Contrôleur du catalogue. Il ne parle QU'AU LivreService (jamais à JPA directement).
+ *
+ * GET  /livres              -> liste (+ recherche ?q=..., + ?naif=true pour l'exercice 7.2)
+ * GET  /livres/nouveau      -> formulaire de création
+ * GET  /livres/{id}         -> détail
+ * GET  /livres/{id}/edit    -> formulaire de modification
+ * POST /livres              -> création
+ * POST /livres/{id}         -> modification
+ * POST /livres/{id}/delete  -> suppression
  */
 @WebServlet("/livres/*")
 public class LivreServlet extends HttpServlet {
 
-    private static final long serialVersionUID = 1L;
-    private static final String[] CHAMPS =
-            {"titre", "auteur", "anneePublication", "exemplairesTotal", "exemplairesDisponibles"};
+    private static final String JSP = "/WEB-INF/livres/";
 
-    private final transient LivreService livreService = new LivreService();
+    private final LivreService livreService = new LivreService();
 
-    // ===================== GET =====================
+    // ======================= GET =======================
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp)
             throws ServletException, IOException {
-        req.setCharacterEncoding("UTF-8");
-        String path = req.getPathInfo();
 
-        if (path == null || path.equals("/")) {                       // GET /livres (+ ?q=)
+        String path = req.getPathInfo();   // null, "/", "/nouveau", "/3", "/3/edit"
+
+        // ---- Liste / recherche ----
+        if (path == null || path.equals("/")) {
             String q = req.getParameter("q");
             req.setAttribute("livres", (q == null || q.isBlank())
                     ? livreService.lister()
                     : livreService.rechercher(q.trim()));
-            req.getRequestDispatcher("/WEB-INF/livres/list.jsp").forward(req, resp);
 
-        } else if (path.equals("/nouveau")) {                         // GET /livres/nouveau
-            afficherFormulaire(req, resp, null, new LinkedHashMap<>(), new LinkedHashMap<>());
+            boolean naif = "true".equals(req.getParameter("naif"));      // exercice 7.2
+            req.setAttribute("enCours", livreService.empruntsEnCoursParLivre(naif));
 
-        } else if (path.matches("/\\d+")) {                           // GET /livres/{id}
-            Optional<Livre> livre = livreService.chercher(lireId(path));
-            if (livre.isEmpty()) {
-                resp.sendError(HttpServletResponse.SC_NOT_FOUND);
-                return;
-            }
-            req.setAttribute("livre", livre.get());
-            req.getRequestDispatcher("/WEB-INF/livres/detail.jsp").forward(req, resp);
-
-        } else if (path.matches("/\\d+/edit")) {                      // GET /livres/{id}/edit
-            long id = lireId(path);
-            Optional<Livre> livre = livreService.chercher(id);
-            if (livre.isEmpty()) {
-                resp.sendError(HttpServletResponse.SC_NOT_FOUND);
-                return;
-            }
-            afficherFormulaire(req, resp, id, versFormulaire(livre.get()), new LinkedHashMap<>());
-
-        } else {
-            resp.sendError(HttpServletResponse.SC_NOT_FOUND);
+            req.getRequestDispatcher(JSP + "list.jsp").forward(req, resp);
+            return;
         }
+
+        // ---- Formulaire de création ----
+        if (path.equals("/nouveau")) {
+            req.getRequestDispatcher(JSP + "form.jsp").forward(req, resp);
+            return;
+        }
+
+        String[] morceaux = path.substring(1).split("/");   // "3/edit" -> ["3", "edit"]
+        Long id = parseId(morceaux[0]);
+        if (id == null) {
+            resp.sendError(HttpServletResponse.SC_NOT_FOUND);
+            return;
+        }
+        Optional<Livre> livre = livreService.chercher(id);
+        if (livre.isEmpty()) {
+            resp.sendError(HttpServletResponse.SC_NOT_FOUND, "Livre introuvable");
+            return;
+        }
+
+        // ---- Détail ----
+        if (morceaux.length == 1) {
+            req.setAttribute("livre", livre.get());
+            req.getRequestDispatcher(JSP + "detail.jsp").forward(req, resp);
+            return;
+        }
+
+        // ---- Formulaire de modification (pré-rempli) ----
+        if (morceaux.length == 2 && morceaux[1].equals("edit")) {
+            Livre l = livre.get();
+            req.setAttribute("livreId", l.getId());
+            req.setAttribute("titre", l.getTitre());
+            req.setAttribute("auteur", l.getAuteur());
+            req.setAttribute("anneePublication", l.getAnneePublication());
+            req.setAttribute("exemplairesTotal", l.getExemplairesTotal());
+            req.setAttribute("exemplairesDisponibles", l.getExemplairesDisponibles());
+            req.getRequestDispatcher(JSP + "form.jsp").forward(req, resp);
+            return;
+        }
+
+        resp.sendError(HttpServletResponse.SC_NOT_FOUND);
     }
 
-    // ===================== POST =====================
+    // ======================= POST =======================
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp)
             throws ServletException, IOException {
+
         req.setCharacterEncoding("UTF-8");
         String path = req.getPathInfo();
 
-        if (path == null || path.equals("/")) {                       // POST /livres
+        // ---- Création ----
+        if (path == null || path.equals("/")) {
             enregistrer(req, resp, null);
-
-        } else if (path.matches("/\\d+")) {                           // POST /livres/{id}
-            enregistrer(req, resp, lireId(path));
-
-        } else if (path.matches("/\\d+/delete")) {                    // POST /livres/{id}/delete
-            try {
-                livreService.supprimer(lireId(path));
-                message(req, "Livre supprimé.");
-            } catch (RuntimeException e) {
-                message(req, "Impossible de supprimer ce livre.");
-            }
-            resp.sendRedirect(req.getContextPath() + "/livres");      // PRG
-
-        } else {
-            resp.sendError(HttpServletResponse.SC_NOT_FOUND);
+            return;
         }
+
+        String[] morceaux = path.substring(1).split("/");
+        Long id = parseId(morceaux[0]);
+        if (id == null) {
+            resp.sendError(HttpServletResponse.SC_NOT_FOUND);
+            return;
+        }
+
+        // ---- Suppression ----
+        if (morceaux.length == 2 && morceaux[1].equals("delete")) {
+            livreService.supprimer(id);
+            req.getSession().setAttribute("message", "Livre supprimé.");
+            resp.sendRedirect(req.getContextPath() + "/livres");          // PRG
+            return;
+        }
+
+        // ---- Modification ----
+        if (morceaux.length == 1) {
+            enregistrer(req, resp, id);
+            return;
+        }
+
+        resp.sendError(HttpServletResponse.SC_NOT_FOUND);
     }
 
-    /** Création (id == null) ou modification (id != null). */
+    /** Création (id == null) ou modification (id != null), avec gestion des erreurs du formulaire. */
     private void enregistrer(HttpServletRequest req, HttpServletResponse resp, Long id)
             throws ServletException, IOException {
-        Map<String, String> form = new LinkedHashMap<>();
-        for (String champ : CHAMPS) {
-            String valeur = req.getParameter(champ);
-            form.put(champ, valeur == null ? "" : valeur.trim());
-        }
 
-        Map<String, String> errors = new LinkedHashMap<>();
-        int annee = lireEntier(form, "anneePublication", errors);
-        int total = lireEntier(form, "exemplairesTotal", errors);
-        int dispo = (id == null) ? total : lireEntier(form, "exemplairesDisponibles", errors);
+        String titre = req.getParameter("titre");
+        String auteur = req.getParameter("auteur");
+        Map<String, String> erreurs = new LinkedHashMap<>();
 
-        if (errors.isEmpty()) {
-            try {
-                if (id == null) {
-                    Livre livre = livreService.creer(
-                            new Livre(form.get("titre"), form.get("auteur"), annee, total));
-                    message(req, "Livre « " + livre.getTitre() + " » ajouté.");
-                } else {
-                    Livre livre = livreService.modifier(id, form.get("titre"), form.get("auteur"),
-                                                        annee, total, dispo);
-                    message(req, "Livre « " + livre.getTitre() + " » modifié.");
-                }
-                resp.sendRedirect(req.getContextPath() + "/livres");  // PRG : 302
-                return;
-            } catch (ValidationException e) {
-                errors.putAll(e.getErreurs());                        // une erreur par champ
-            } catch (IllegalArgumentException e) {
-                errors.put("global", e.getMessage());
-            }
-        }
-        // Rien n'est enregistré : on réaffiche le formulaire avec la saisie et les erreurs
-        afficherFormulaire(req, resp, id, form, errors);
-    }
+        Integer annee = parseEntier(req.getParameter("anneePublication"), "anneePublication", erreurs);
+        Integer total = parseEntier(req.getParameter("exemplairesTotal"), "exemplairesTotal", erreurs);
+        Integer dispo = (id == null)
+                ? total                                   // création : on ignore le champ "disponibles"
+                : parseEntier(req.getParameter("exemplairesDisponibles"), "exemplairesDisponibles", erreurs);
 
-    // ===================== utilitaires =====================
-
-    private void afficherFormulaire(HttpServletRequest req, HttpServletResponse resp, Long livreId,
-                                    Map<String, String> form, Map<String, String> errors)
-            throws ServletException, IOException {
-        req.setAttribute("livreId", livreId);
-        req.setAttribute("form", form);
-        req.setAttribute("errors", errors);
-        req.getRequestDispatcher("/WEB-INF/livres/form.jsp").forward(req, resp);
-    }
-
-    private static Map<String, String> versFormulaire(Livre l) {
-        Map<String, String> form = new LinkedHashMap<>();
-        form.put("titre", l.getTitre());
-        form.put("auteur", l.getAuteur());
-        form.put("anneePublication", String.valueOf(l.getAnneePublication()));
-        form.put("exemplairesTotal", String.valueOf(l.getExemplairesTotal()));
-        form.put("exemplairesDisponibles", String.valueOf(l.getExemplairesDisponibles()));
-        return form;
-    }
-
-    private static int lireEntier(Map<String, String> form, String champ, Map<String, String> errors) {
         try {
-            return Integer.parseInt(form.get(champ));
+            if (!erreurs.isEmpty()) {
+                throw new ValidationException(erreurs);
+            }
+            if (id == null) {
+                Livre livre = livreService.creer(new Livre(titre, auteur, annee, total));
+                req.getSession().setAttribute("message", "Livre « " + livre.getTitre() + " » ajouté.");
+            } else {
+                livreService.modifier(id, titre, auteur, annee, total, dispo);
+                req.getSession().setAttribute("message", "Livre modifié.");
+            }
+            resp.sendRedirect(req.getContextPath() + "/livres");          // PRG
+        } catch (ValidationException e) {
+            // On renvoie le formulaire avec les valeurs saisies et les messages d'erreur
+            req.setAttribute("erreurs", e.getErreurs());
+            req.setAttribute("livreId", id);
+            req.setAttribute("titre", titre);
+            req.setAttribute("auteur", auteur);
+            req.setAttribute("anneePublication", req.getParameter("anneePublication"));
+            req.setAttribute("exemplairesTotal", req.getParameter("exemplairesTotal"));
+            req.setAttribute("exemplairesDisponibles", req.getParameter("exemplairesDisponibles"));
+            req.getRequestDispatcher(JSP + "form.jsp").forward(req, resp);
+        }
+    }
+
+    // ======================= utilitaires =======================
+
+    private static Long parseId(String texte) {
+        try {
+            return Long.valueOf(texte);
         } catch (NumberFormatException e) {
-            errors.put(champ, "Veuillez saisir un nombre entier.");
+            return null;
+        }
+    }
+
+    private static Integer parseEntier(String texte, String champ, Map<String, String> erreurs) {
+        try {
+            return Integer.valueOf(texte.trim());
+        } catch (NumberFormatException | NullPointerException e) {
+            erreurs.put(champ, "Veuillez saisir un nombre entier.");
             return 0;
         }
-    }
-
-    private static long lireId(String path) {
-        return Long.parseLong(path.split("/")[1]);
-    }
-
-    private static void message(HttpServletRequest req, String texte) {
-        req.getSession().setAttribute("message", texte);
     }
 }

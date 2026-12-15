@@ -3,7 +3,9 @@ package com.bibliotech.persistence;
 import com.bibliotech.model.Livre;
 import jakarta.persistence.EntityManager;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /** Accès aux livres avec JPA : plus aucune ligne de SQL, seulement du JPQL. */
@@ -56,6 +58,48 @@ public class LivreRepository implements JpaRepository<Livre, Long> {
                     """, Livre.class)
                      .setParameter("q", motCle)
                      .getResultList();
+        }
+    }
+
+    // ===================== Exercice 7.2 : le n+1 =====================
+
+    /**
+     * VERSION NAÏVE (démonstration du problème n+1) :
+     * 1 requête pour les livres, puis 1 requête PAR livre pour charger ses emprunts (LAZY).
+     */
+    public Map<Long, Long> compterEmpruntsEnCoursNaif() {
+        try (EntityManager em = JpaUtil.newEntityManager()) {
+            List<Livre> livres = em.createQuery("SELECT l FROM Livre l", Livre.class)
+                                   .getResultList();                          // 1 requête
+            Map<Long, Long> resultat = new HashMap<>();
+            for (Livre livre : livres) {
+                long nb = livre.getEmprunts().stream()                         // + 1 requête par livre
+                        .filter(e -> e.getDateRetourEffective() == null)
+                        .count();
+                resultat.put(livre.getId(), nb);
+            }
+            return resultat;
+        }
+    }
+
+    /**
+     * VERSION CORRIGÉE : UNE SEULE requête, c'est la base qui compte (LEFT JOIN + GROUP BY).
+     * LEFT JOIN : les livres sans emprunt en cours apparaissent aussi (avec 0).
+     */
+    public Map<Long, Long> compterEmpruntsEnCours() {
+        try (EntityManager em = JpaUtil.newEntityManager()) {
+            List<Object[]> lignes = em.createQuery("""
+                    SELECT l.id, COUNT(e)
+                    FROM Livre l
+                    LEFT JOIN l.emprunts e ON e.dateRetourEffective IS NULL
+                    GROUP BY l.id
+                    """, Object[].class)
+                                      .getResultList();
+            Map<Long, Long> resultat = new HashMap<>();
+            for (Object[] ligne : lignes) {
+                resultat.put((Long) ligne[0], (Long) ligne[1]);
+            }
+            return resultat;
         }
     }
 }

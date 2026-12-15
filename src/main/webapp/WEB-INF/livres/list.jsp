@@ -37,6 +37,7 @@
             <th>Auteur</th>
             <th>Année</th>
             <th>Disponibles</th>
+            <th>Emprunts en cours</th>
             <th>Actions</th>
         </tr>
         <c:forEach items="${livres}" var="livre">
@@ -45,6 +46,7 @@
                 <td><c:out value="${livre.auteur}" /></td>
                 <td><c:out value="${livre.anneePublication}" /></td>
                 <td><c:out value="${livre.exemplairesDisponibles}" /> / <c:out value="${livre.exemplairesTotal}" /></td>
+                <td><c:out value="${enCours[livre.id]}" /></td>
                 <td>
                     <a href="<c:url value='/livres/${livre.id}'/>">Voir</a>
                     <a href="<c:url value='/livres/${livre.id}/edit'/>">Modifier</a>

@@ -47,6 +47,14 @@ public class LivreService {
         return repo.findById(id);
     }
 
+    /**
+     * Nombre d'emprunts en cours pour chaque livre (id du livre -> nombre).
+     * versionNaive = true : démonstration du problème n+1 (exercice 7.2).
+     */
+    public Map<Long, Long> empruntsEnCoursParLivre(boolean versionNaive) {
+        return versionNaive ? repo.compterEmpruntsEnCoursNaif() : repo.compterEmpruntsEnCours();
+    }
+
     // ---------- écritures ----------
 
     /** Règle métier : un livre neuf a tous ses exemplaires disponibles. */
@@ -85,8 +93,7 @@ public class LivreService {
 
     /**
      * Vérifie les annotations Bean Validation (@NotBlank, @Min...) + la règle
-     * "disponibles <= total", et lève une ValidationException avec un message par champ
-     * (réutilisée par le formulaire pour afficher l'erreur sous le bon champ).
+     * "disponibles <= total", et lève une ValidationException avec un message par champ.
      */
     public static void valider(Livre livre) {
         Map<String, String> erreurs = new LinkedHashMap<>();
