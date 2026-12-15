@@ -1,0 +1,104 @@
+package com.bibliotech.service;
+
+import com.bibliotech.model.Livre;
+import com.bibliotech.model.ValidationException;
+import com.bibliotech.persistence.LivreRepository;
+import com.bibliotech.persistence.Tx;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * Règles métier du catalogue. La Servlet ne parle QU'À cette classe,
+ * jamais directement au Repository ni à JPA.
+ */
+public class LivreService {
+
+    private static final Validator VALIDATOR =
+            Validation.buildDefaultValidatorFactory().getValidator();
+
+    private final LivreRepository repo;
+
+    public LivreService() {
+        this(new LivreRepository());
+    }
+
+    /** Constructeur utilisé par les tests (on peut lui passer un faux repository). */
+    public LivreService(LivreRepository repo) {
+        this.repo = repo;
+    }
+
+    // ---------- lectures ----------
+
+    public List<Livre> lister() {
+        return repo.findAll();
+    }
+
+    public List<Livre> rechercher(String motCle) {
+        return repo.rechercher(motCle);
+    }
+
+    public Optional<Livre> chercher(Long id) {
+        return repo.findById(id);
+    }
+
+    // ---------- écritures ----------
+
+    /** Règle métier : un livre neuf a tous ses exemplaires disponibles. */
+    public Livre creer(Livre livre) {
+        livre.setExemplairesDisponibles(livre.getExemplairesTotal());
+        valider(livre);
+        return repo.save(livre);                 // save() ouvre sa propre transaction
+    }
+
+    /**
+     * Modification : on charge le livre DANS la transaction, on change ses champs,
+     * et Hibernate détecte tout seul les changements au commit (dirty checking) :
+     * pas besoin d'appeler save() ni d'écrire un UPDATE.
+     */
+    public Livre modifier(Long id, String titre, String auteur, int annee, int total, int disponibles) {
+        return Tx.inTransaction(em -> {
+            Livre livre = em.find(Livre.class, id);
+            if (livre == null) {
+                throw new IllegalArgumentException("Livre introuvable : " + id);
+            }
+            livre.setTitre(titre);
+            livre.setAuteur(auteur);
+            livre.setAnneePublication(annee);
+            livre.setExemplairesTotal(total);
+            livre.setExemplairesDisponibles(disponibles);
+            valider(livre);                      // si invalide : exception -> rollback
+            return livre;
+        });
+    }
+
+    public void supprimer(Long id) {
+        repo.deleteById(id);
+    }
+
+    // ---------- validation ----------
+
+    /**
+     * Vérifie les annotations Bean Validation (@NotBlank, @Min...) + la règle
+     * "disponibles <= total", et lève une ValidationException avec un message par champ
+     * (réutilisée par le formulaire pour afficher l'erreur sous le bon champ).
+     */
+    public static void valider(Livre livre) {
+        Map<String, String> erreurs = new LinkedHashMap<>();
+        for (ConstraintViolation<Livre> v : VALIDATOR.validate(livre)) {
+            erreurs.putIfAbsent(v.getPropertyPath().toString(), v.getMessage());
+        }
+        if (livre.getExemplairesDisponibles() > livre.getExemplairesTotal()) {
+            erreurs.putIfAbsent("exemplairesDisponibles",
+                    "Les disponibles ne peuvent pas dépasser le total.");
+        }
+        if (!erreurs.isEmpty()) {
+            throw new ValidationException(erreurs);
+        }
+    }
+}

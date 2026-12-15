@@ -1,4 +1,4 @@
-package com.bibliotech.dao;
+package com.bibliotech.service;
 
 /** Levée quand on veut emprunter un livre qui n'a plus aucun exemplaire disponible. */
 public class LivreIndisponibleException extends RuntimeException {
