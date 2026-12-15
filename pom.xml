@@ -73,6 +73,15 @@
             <version>8.0.1.Final</version>
         </dependency>
 
+        <!-- ===== JSON-B : implémentation Yasson =====
+             Hibernate 6 détecte l'API JSON-B sur le classpath et a besoin
+             d'une implémentation pour démarrer (sert aussi au TP REST). -->
+        <dependency>
+            <groupId>org.eclipse</groupId>
+            <artifactId>yasson</artifactId>
+            <version>3.0.4</version>
+        </dependency>
+
         <!-- ===== Tests ===== -->
         <dependency>
             <groupId>org.junit.jupiter</groupId>

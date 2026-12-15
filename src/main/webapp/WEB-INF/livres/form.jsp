@@ -48,12 +48,14 @@
             </label>
             <c:if test="${not empty errors.exemplairesTotal}"><span class="erreur"><c:out value="${errors.exemplairesTotal}" /></span></c:if>
         </p>
-        <p>
-            <label>Exemplaires disponibles<br>
-                <input type="text" name="exemplairesDisponibles" value="<c:out value='${form.exemplairesDisponibles}'/>">
-            </label>
-            <c:if test="${not empty errors.exemplairesDisponibles}"><span class="erreur"><c:out value="${errors.exemplairesDisponibles}" /></span></c:if>
-        </p>
+        <c:if test="${not empty livreId}">
+            <p>
+                <label>Exemplaires disponibles<br>
+                    <input type="text" name="exemplairesDisponibles" value="<c:out value='${form.exemplairesDisponibles}'/>">
+                </label>
+                <c:if test="${not empty errors.exemplairesDisponibles}"><span class="erreur"><c:out value="${errors.exemplairesDisponibles}" /></span></c:if>
+            </p>
+        </c:if>
         <button type="submit">Enregistrer</button>
         <a href="<c:url value='/livres'/>">Annuler</a>
     </form>

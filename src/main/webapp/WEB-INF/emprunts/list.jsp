@@ -35,16 +35,21 @@
                     <th>Pénalité</th>
                     <th>Action</th>
                 </tr>
-                <c:forEach items="${emprunts}" var="d">
-                    <tr<c:if test="${d.enRetard()}"> class="retard"</c:if>>
-                        <td><c:out value="${d.titreLivre()}" /></td>
-                        <td><c:out value="${d.nomEtudiant()}" /></td>
-                        <td><c:out value="${d.emprunt().dateEmprunt()}" /></td>
-                        <td><c:out value="${d.emprunt().dateRetourPrevue()}" /></td>
-                        <td><c:out value="${d.statutTexte()}" /></td>
-                        <td><fmt:formatNumber value="${d.penalite()}" minFractionDigits="2" maxFractionDigits="2" /> €</td>
+                <c:forEach items="${emprunts}" var="e">
+                    <tr<c:if test="${e.enRetard}"> class="retard"</c:if>>
+                        <td><c:out value="${e.livre.titre}" /></td>
+                        <td><c:out value="${e.etudiant.nomComplet}" /></td>
+                        <td><c:out value="${e.dateEmprunt}" /></td>
+                        <td><c:out value="${e.dateRetourPrevue}" /></td>
                         <td>
-                            <form method="post" action="<c:url value='/emprunts/${d.emprunt().id()}/retour'/>">
+                            <c:choose>
+                                <c:when test="${e.enRetard}">En retard</c:when>
+                                <c:otherwise>En cours</c:otherwise>
+                            </c:choose>
+                        </td>
+                        <td><fmt:formatNumber value="${e.penalite}" minFractionDigits="2" maxFractionDigits="2" /> €</td>
+                        <td>
+                            <form method="post" action="<c:url value='/emprunts/${e.id}/retour'/>">
                                 <button type="submit">Retour</button>
                             </form>
                         </td>
@@ -54,3 +59,4 @@
         </c:otherwise>
     </c:choose>
 </body>
+</html>

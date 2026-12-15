@@ -1,0 +1,47 @@
+=== Logs Hibernate (show_sql=true) : opération "emprunter" ===
+Livre id=4 (Design Patterns), étudiant id=1 (Alice Martin), 14 jours.
+Tout se passe dans UNE SEULE transaction (Tx.inTransaction dans EmpruntService) :
+lecture verrouillée du livre -> INSERT emprunt -> UPDATE livre -> commit.
+
+Hibernate: 
+    select
+        l1_0.id,
+        l1_0.annee_publication,
+        l1_0.auteur,
+        l1_0.exemplaires_disponibles,
+        l1_0.exemplaires_total,
+        l1_0.titre 
+    from
+        livre l1_0 
+    where
+        l1_0.id=? for no key update
+Hibernate: 
+    select
+        e1_0.id,
+        e1_0.email,
+        e1_0.nom,
+        e1_0.numero_etudiant,
+        e1_0.prenom 
+    from
+        etudiant e1_0 
+    where
+        e1_0.id=?
+Hibernate: 
+    insert 
+    into
+        emprunt
+        (date_emprunt, date_retour_effective, date_retour_prevue, etudiant_id, livre_id, statut) 
+    values
+        (?, ?, ?, ?, ?, ?) 
+    returning id
+Hibernate: 
+    update
+        livre 
+    set
+        annee_publication=?,
+        auteur=?,
+        exemplaires_disponibles=?,
+        exemplaires_total=?,
+        titre=? 
+    where
+        id=?

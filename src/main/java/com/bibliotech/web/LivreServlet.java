@@ -1,9 +1,8 @@
 package com.bibliotech.web;
 
-import com.bibliotech.dao.DAOException;
-import com.bibliotech.dao.LivreDAO;
 import com.bibliotech.model.Livre;
 import com.bibliotech.model.ValidationException;
+import com.bibliotech.service.LivreService;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -16,13 +15,8 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * GET  /livres               liste (+ recherche ?q=)
- * GET  /livres/{id}          détail
- * GET  /livres/nouveau       formulaire de création
- * POST /livres               création
- * GET  /livres/{id}/edit     formulaire de modification
- * POST /livres/{id}          modification
- * POST /livres/{id}/delete   suppression
+ * Contrôleur du catalogue. Il ne connaît que LivreService :
+ * aucune transaction, aucun import jakarta.persistence ici.
  */
 @WebServlet("/livres/*")
 public class LivreServlet extends HttpServlet {
@@ -31,7 +25,7 @@ public class LivreServlet extends HttpServlet {
     private static final String[] CHAMPS =
             {"titre", "auteur", "anneePublication", "exemplairesTotal", "exemplairesDisponibles"};
 
-    private final transient LivreDAO livreDAO = new LivreDAO();
+    private final transient LivreService livreService = new LivreService();
 
     // ===================== GET =====================
 
@@ -43,18 +37,16 @@ public class LivreServlet extends HttpServlet {
 
         if (path == null || path.equals("/")) {                       // GET /livres (+ ?q=)
             String q = req.getParameter("q");
-            if (q == null || q.isBlank()) {
-                req.setAttribute("livres", livreDAO.findAll());
-            } else {
-                req.setAttribute("livres", livreDAO.findByTitre(q.trim()));   // Bonus 2 : recherche
-            }
+            req.setAttribute("livres", (q == null || q.isBlank())
+                    ? livreService.lister()
+                    : livreService.rechercher(q.trim()));
             req.getRequestDispatcher("/WEB-INF/livres/list.jsp").forward(req, resp);
 
         } else if (path.equals("/nouveau")) {                         // GET /livres/nouveau
             afficherFormulaire(req, resp, null, new LinkedHashMap<>(), new LinkedHashMap<>());
 
         } else if (path.matches("/\\d+")) {                           // GET /livres/{id}
-            Optional<Livre> livre = livreDAO.findById(lireId(path));
+            Optional<Livre> livre = livreService.chercher(lireId(path));
             if (livre.isEmpty()) {
                 resp.sendError(HttpServletResponse.SC_NOT_FOUND);
                 return;
@@ -64,7 +56,7 @@ public class LivreServlet extends HttpServlet {
 
         } else if (path.matches("/\\d+/edit")) {                      // GET /livres/{id}/edit
             long id = lireId(path);
-            Optional<Livre> livre = livreDAO.findById(id);
+            Optional<Livre> livre = livreService.chercher(id);
             if (livre.isEmpty()) {
                 resp.sendError(HttpServletResponse.SC_NOT_FOUND);
                 return;
@@ -81,7 +73,7 @@ public class LivreServlet extends HttpServlet {
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp)
             throws ServletException, IOException {
-        req.setCharacterEncoding("UTF-8");   // pour garder les accents des titres
+        req.setCharacterEncoding("UTF-8");
         String path = req.getPathInfo();
 
         if (path == null || path.equals("/")) {                       // POST /livres
@@ -92,12 +84,12 @@ public class LivreServlet extends HttpServlet {
 
         } else if (path.matches("/\\d+/delete")) {                    // POST /livres/{id}/delete
             try {
-                livreDAO.delete(lireId(path));
+                livreService.supprimer(lireId(path));
                 message(req, "Livre supprimé.");
-            } catch (DAOException e) {
-                message(req, "Impossible de supprimer ce livre : il a un historique d'emprunts.");
+            } catch (RuntimeException e) {
+                message(req, "Impossible de supprimer ce livre.");
             }
-            resp.sendRedirect(req.getContextPath() + "/livres");      // PRG : 302 vers la liste
+            resp.sendRedirect(req.getContextPath() + "/livres");      // PRG
 
         } else {
             resp.sendError(HttpServletResponse.SC_NOT_FOUND);
@@ -116,35 +108,29 @@ public class LivreServlet extends HttpServlet {
         Map<String, String> errors = new LinkedHashMap<>();
         int annee = lireEntier(form, "anneePublication", errors);
         int total = lireEntier(form, "exemplairesTotal", errors);
-        int dispo = lireEntier(form, "exemplairesDisponibles", errors);
+        int dispo = (id == null) ? total : lireEntier(form, "exemplairesDisponibles", errors);
 
-        Livre livre = null;
         if (errors.isEmpty()) {
             try {
-                livre = new Livre(id == null ? 0 : id, form.get("titre"), form.get("auteur"),
-                                  annee, total, dispo);
-            } catch (IllegalArgumentException e) {          // levée par le Record (B.4)
-                if (e instanceof ValidationException ve) {
-                    errors.putAll(ve.getErreurs());
+                if (id == null) {
+                    Livre livre = livreService.creer(
+                            new Livre(form.get("titre"), form.get("auteur"), annee, total));
+                    message(req, "Livre « " + livre.getTitre() + " » ajouté.");
                 } else {
-                    errors.put("global", e.getMessage());
+                    Livre livre = livreService.modifier(id, form.get("titre"), form.get("auteur"),
+                                                        annee, total, dispo);
+                    message(req, "Livre « " + livre.getTitre() + " » modifié.");
                 }
+                resp.sendRedirect(req.getContextPath() + "/livres");  // PRG : 302
+                return;
+            } catch (ValidationException e) {
+                errors.putAll(e.getErreurs());                        // une erreur par champ
+            } catch (IllegalArgumentException e) {
+                errors.put("global", e.getMessage());
             }
         }
-
-        if (!errors.isEmpty()) {
-            afficherFormulaire(req, resp, id, form, errors);
-            return;
-        }
-
-        if (id == null) {
-            livreDAO.save(livre);
-            message(req, "Livre « " + livre.titre() + " » ajouté.");
-        } else {
-            livreDAO.update(id, livre);
-            message(req, "Livre « " + livre.titre() + " » modifié.");
-        }
-        resp.sendRedirect(req.getContextPath() + "/livres");          // PRG : 302 vers la liste
+        // Rien n'est enregistré : on réaffiche le formulaire avec la saisie et les erreurs
+        afficherFormulaire(req, resp, id, form, errors);
     }
 
     // ===================== utilitaires =====================
@@ -160,11 +146,11 @@ public class LivreServlet extends HttpServlet {
 
     private static Map<String, String> versFormulaire(Livre l) {
         Map<String, String> form = new LinkedHashMap<>();
-        form.put("titre", l.titre());
-        form.put("auteur", l.auteur());
-        form.put("anneePublication", String.valueOf(l.anneePublication()));
-        form.put("exemplairesTotal", String.valueOf(l.exemplairesTotal()));
-        form.put("exemplairesDisponibles", String.valueOf(l.exemplairesDisponibles()));
+        form.put("titre", l.getTitre());
+        form.put("auteur", l.getAuteur());
+        form.put("anneePublication", String.valueOf(l.getAnneePublication()));
+        form.put("exemplairesTotal", String.valueOf(l.getExemplairesTotal()));
+        form.put("exemplairesDisponibles", String.valueOf(l.getExemplairesDisponibles()));
         return form;
     }
 
@@ -181,7 +167,6 @@ public class LivreServlet extends HttpServlet {
         return Long.parseLong(path.split("/")[1]);
     }
 
-    /** Message affiché une seule fois sur la page suivante (après le redirect). */
     private static void message(HttpServletRequest req, String texte) {
         req.getSession().setAttribute("message", texte);
     }
