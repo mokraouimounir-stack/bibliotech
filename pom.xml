@@ -11,6 +11,7 @@
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <jersey.version>3.1.8</jersey.version>
     </properties>
 
     <dependencies>
@@ -22,7 +23,25 @@
             <scope>provided</scope>
         </dependency>
 
-        <!-- ===== JSTL (pages JSP) ===== -->
+        <!-- ===== TP3 : JAX-RS avec Jersey =====
+             Tomcat ne fournit pas JAX-RS : on embarque Jersey dans le WAR. -->
+        <dependency>
+            <groupId>org.glassfish.jersey.containers</groupId>
+            <artifactId>jersey-container-servlet</artifactId>
+            <version>${jersey.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.glassfish.jersey.inject</groupId>
+            <artifactId>jersey-hk2</artifactId>
+            <version>${jersey.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.glassfish.jersey.media</groupId>
+            <artifactId>jersey-media-json-binding</artifactId>
+            <version>${jersey.version}</version>
+        </dependency>
+
+        <!-- ===== JSTL (pages JSP, supprimées à l'exercice 2) ===== -->
         <dependency>
             <groupId>jakarta.servlet.jsp.jstl</groupId>
             <artifactId>jakarta.servlet.jsp.jstl-api</artifactId>
