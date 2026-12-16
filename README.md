@@ -1,85 +1,78 @@
-# BiblioTech — TP 01 Jakarta EE
-
-Application web de gestion de la bibliothèque universitaire : catalogue de livres, emprunts, retours et retards.
+# BiblioTech — Modernisation JPA / Hibernate
 
 **Auteur :** Mounir Mokraoui
-**Dépôt :** https://github.com/mokraouimounir-stack/bibliotech
+**Cours :** Introduction à JPA et Hibernate — TP01 (Samir Miloudi)
+**Branche :** `jpa`. La branche `main` contient la version JDBC d'origine (TP Java EE), laissée intacte.
+
+Ce TP remplace la couche d'accès aux données JDBC (DAO + SQL écrit à la main) de BiblioTech
+par **JPA 3.1 / Hibernate 6**, ajoute une **couche Service** (transactions et règles métier),
+la **validation Bean Validation**, des **tests unitaires**, et traite trois problèmes classiques
+de JPA : `LazyInitializationException`, le problème **n+1** et le **cycle JSON**.
 
 ---
 
-## Stack technique
+## 1. Technologies
 
-| Brique | Version |
+| Élément | Version |
 |---|---|
 | Java | 21 |
-| Jakarta EE | 10 (Web Profile) |
-| Tomcat | 10.1 |
-| PostgreSQL | 18 (14+ requis) |
-| Maven | 3.9+ |
-| JSTL | 3.0 (aucune scriptlet `<% %>`) |
-| JUnit | 5 |
+| Jakarta EE (Servlet / JSP / JSTL) | 10 |
+| Serveur | Apache Tomcat 10.1.36 |
+| JPA / Hibernate ORM | 3.1 / 6.5.2.Final |
+| Bean Validation / Hibernate Validator | 3.0 / 8.0.1.Final |
+| JSON-B (Yasson) | 3.0.4 |
+| Base de données | PostgreSQL 18 |
+| Tests | JUnit 5, Mockito 5, AssertJ |
+| Build | Maven (WAR) |
 
 ---
 
-## Structure du projet
+## 2. Architecture
 
 ```
-bibliotech/
-├── pom.xml
-├── README.md
-├── sql/
-│   └── schema.sql                 # tables + 5 livres, 3 étudiants, 3 emprunts de démo
-├── docs/                          # captures d'écran
-└── src/
-    ├── main/java/com/bibliotech/
-    │   ├── model/                 # Partie A
-    │   │   ├── Livre.java                 (record + validation)
-    │   │   ├── Etudiant.java              (record + validation)
-    │   │   ├── Emprunt.java               (record + validation)
-    │   │   ├── StatutEmprunt.java         (sealed interface : EnCours, Rendu, EnRetard)
-    │   │   ├── PenaliteCalculator.java    (switch à pattern matching)
-    │   │   ├── ValidationException.java   (IllegalArgumentException + erreurs par champ)
-    │   │   └── EmpruntDetail.java         (emprunt + titre + nom, pour l'affichage)
-    │   ├── dao/                   # Partie C
-    │   │   ├── DatabaseConnection.java    (connexion via variables d'environnement)
-    │   │   ├── GenericDAO.java
-    │   │   ├── LivreDAO.java
-    │   │   ├── EmpruntDAO.java            (transactions emprunter / rendre)
-    │   │   ├── DAOException.java
-    │   │   ├── LivreIndisponibleException.java
-    │   │   └── TestConnexion.java         (petit main de démonstration)
-    │   └── web/                   # Partie B
-    │       ├── HealthServlet.java         (GET /health)
-    │       ├── LivreServlet.java          (/livres/*)
-    │       └── EmpruntServlet.java        (/emprunts/*)
-    ├── main/webapp/WEB-INF/
-    │   ├── web.xml
-    │   ├── livres/   list.jsp · form.jsp · detail.jsp
-    │   └── emprunts/ list.jsp
-    └── test/java/com/bibliotech/
-        ├── model/PartieATest.java         (11 tests : validation + pénalités)
-        └── dao/RaceConditionTest.java     (Bonus 1 : 2 emprunts simultanés)
+Navigateur
+   │  HTTP
+   ▼
+Servlet (web)            ← lit la requête, appelle le Service, choisit la JSP (pattern PRG)
+   │
+   ▼
+Service (service)        ← règles métier + transactions (Tx.inTransaction)
+   │
+   ▼
+Repository (persistence) ← JPQL, EntityManager
+   │
+   ▼
+Entités JPA (model)      ← Livre, Etudiant, Emprunt
+   │  Hibernate
+   ▼
+PostgreSQL
 ```
 
-Architecture **MVC** : le navigateur appelle une **Servlet**, qui utilise un **DAO** (JDBC → PostgreSQL), place les **Records** en attributs de requête, puis fait un `forward` vers une **JSP** (JSTL) qui produit le HTML. Aucune ligne de HTML dans les Servlets, aucune ligne de Java dans les JSP.
+```
+src/main/java/com/bibliotech/
+├── model/        Livre, Etudiant, Emprunt (entités), StatutEmprunt, PenaliteCalculator, ValidationException
+├── persistence/  JpaUtil, Tx, JpaRepository, LivreRepository, EtudiantRepository, EmpruntRepository
+├── service/      LivreService, EmpruntService, LivreIndisponibleException
+├── web/          LivreServlet, EmpruntServlet, HealthServlet, DiagnosticServlet
+└── dao/          DatabaseConnection (conservée uniquement pour HealthServlet)
+src/main/resources/META-INF/persistence.xml
+src/main/webapp/WEB-INF/livres/, WEB-INF/emprunts/   (JSP)
+src/test/java/    PartieATest, LivreServiceTest, CycleJsonTest
+docs/             captures d'écran et logs
+sql/schema.sql    création des tables et données de test
+```
 
 ---
 
-## Lancer le projet
+## 3. Installation et lancement
 
-### 1. Base de données
-1. Dans pgAdmin : clic droit sur **Databases → Create → Database…** → nom `bibliotech`.
-2. Clic droit sur `bibliotech` → **Query Tool** → ouvrir `sql/schema.sql` → **Execute (F5)**.
+### 3.1 Base de données
+1. Créer la base `bibliotech` dans PostgreSQL (pgAdmin).
+2. Exécuter `sql/schema.sql`.
 
-Avec Docker à la place de pgAdmin :
-```bash
-docker run --name pg-bibliotech -e POSTGRES_PASSWORD=secret -p 5432:5432 -d postgres:16
-docker exec -i pg-bibliotech psql -U postgres -c "CREATE DATABASE bibliotech;"
-docker exec -i pg-bibliotech psql -U postgres -d bibliotech < sql/schema.sql
-```
-
-### 2. Variables d'environnement
-Les identifiants de la base ne sont **jamais** écrits dans le code. Ils sont lus dans 3 variables :
+### 3.2 Identifiants : variables d'environnement uniquement
+**Aucun mot de passe n'est écrit dans le code ni dans `persistence.xml`.**
+`JpaUtil` lit trois variables d'environnement et les transmet à Hibernate au démarrage :
 
 | Variable | Exemple |
 |---|---|
@@ -87,194 +80,172 @@ Les identifiants de la base ne sont **jamais** écrits dans le code. Ils sont lu
 | `DB_USER` | `postgres` |
 | `DB_PASSWORD` | *(votre mot de passe)* |
 
-Dans Eclipse : double-clic sur le serveur Tomcat (onglet *Servers*) → **Open launch configuration** → onglet **Environment**. Même chose pour les tests JUnit qui utilisent la base (*Run Configurations → JUnit → Environment*).
+Dans Eclipse : **Servers → double-clic sur Tomcat → Open launch configuration → onglet Environment**.
+Les mêmes variables sont à ajouter dans les configurations d'exécution JUnit si besoin.
 
-### 3. Compiler et déployer
-- **Eclipse** : clic droit sur le projet → **Run As → Run on Server** → Tomcat v10.1.
-- **En ligne de commande** :
-  ```bash
-  mvn clean package          # produit target/bibliotech.war
-  ```
-  puis copier `target/bibliotech.war` dans le dossier `webapps/` de Tomcat 10.1, en ayant défini les 3 variables d'environnement.
+### 3.3 Déploiement
+1. Importer le projet Maven dans Eclipse (Enterprise Java and Web Developers).
+2. Vérifier **Properties → Deployment Assembly** : la ligne `Maven Dependencies → WEB-INF/lib` doit être présente.
+3. Ajouter le projet à Tomcat 10.1, puis **Start**.
+4. Ouvrir `http://localhost:8080/bibliotech/livres`.
 
-### 4. Adresses
-| URL | Rôle |
+### 3.4 Tests
+Clic droit sur `src/test/java` → **Run As → JUnit Test** (ou `mvn test`).
+Résultat : **18 tests, 18 réussis**.
+
+---
+
+## 4. Ce qui a changé par rapport à la version JDBC
+
+| JDBC (branche `main`) | JPA (branche `jpa`) |
 |---|---|
-| http://localhost:8080/bibliotech/health | `OK · PostgreSQL …` si la base répond, `KO` (500) sinon |
-| http://localhost:8080/bibliotech/livres | catalogue (+ recherche `?q=`) |
-| http://localhost:8080/bibliotech/emprunts | emprunts en cours et retards |
+| `DatabaseConnection` + `DriverManager` | `EntityManagerFactory` unique (`JpaUtil`) |
+| SQL écrit à la main dans les DAO | JPQL dans les Repository, SQL généré par Hibernate |
+| `ResultSet` → objets, à la main | mapping automatique par annotations (`@Entity`, `@Column`…) |
+| `commit` / `rollback` dans chaque DAO | helper `Tx.inTransaction(...)` dans la couche Service |
+| `SELECT … FOR UPDATE` à la main | `LockModeType.PESSIMISTIC_WRITE` |
+| `UPDATE` explicite | *dirty checking* : Hibernate détecte les modifications au commit |
+| contrôles `if` dans la Servlet | Bean Validation (`@NotBlank`, `@Min`…) + `LivreService.valider` |
+| `EmpruntDetail` (DTO de jointure) | navigation `emprunt.getLivre().getTitre()` avec `JOIN FETCH` |
 
-### 5. Tests
-- `PartieATest` : validation des Records et calcul des pénalités (sans base de données).
-- `RaceConditionTest` : bonus 1 (nécessite la base et les variables d'environnement).
-
----
-
-## Captures d'écran
-
-**Page d'accueil avec le catalogue**
-![Catalogue](docs/catalogue.png)
-
-**Formulaire d'ajout de livre (avec erreurs de validation)**
-![Formulaire](docs/formulaire.png)
-
-**Liste des emprunts en cours**
-![Emprunts](docs/emprunts.png)
+Fichiers supprimés : `LivreDAO`, `EmpruntDAO`, `GenericDAO`, `DAOException`, `TestConnexion`,
+`EmpruntDetail`, `RaceConditionTest`.
 
 ---
 
-## Choix techniques
+## 5. Réponses aux questions
 
-- **Records immuables + validation dans le constructeur compact.** Un `Livre` invalide ne peut pas exister. `Livre` lève une `ValidationException` (sous-classe d'`IllegalArgumentException`) qui contient **un message par champ**, ce qui permet à la Servlet d'afficher toutes les erreurs sous les bons champs.
-- **`Rendu` stocke aussi `joursDeRetard`** (le sujet l'autorise : « si vous avez stocké le retard ») pour pouvoir calculer la pénalité d'un livre rendu en retard.
-- **Le statut `EN_RETARD` n'est pas stocké en base** : il dépend de la date du jour. En base, on ne garde que `EN_COURS` ou `RENDU`, et `EmpruntDAO` recalcule `EnCours` / `EnRetard` / `Rendu` à partir des dates à chaque lecture.
-- **`${livre.titre()}` dans les JSP** : les Records n'ont pas de getter `getTitre()`, et l'Expression Language de Tomcat 10.1 (EL 5.0) ne lit les propriétés qu'à travers des getters. On appelle donc directement la méthode d'accès du Record.
-- **Message de confirmation après redirect** : la Servlet dépose le message en session avant le `302`, la JSP l'affiche une fois puis le supprime (`<c:remove>`).
-- **`EmpruntDetail`** : un petit Record qui regroupe l'emprunt, le titre du livre et le nom de l'étudiant (requête avec `JOIN`), pour que la JSP n'ait aucun calcul à faire.
+### EntityManagerFactory et EntityManager
+L'`EntityManagerFactory` est **coûteuse** à créer : elle lit `persistence.xml`, analyse toutes les
+entités, vérifie le schéma et ouvre le pool de connexions. On en crée donc **une seule** pour
+toute l'application (`JpaUtil`). L'`EntityManager`, lui, est **léger et non thread-safe** :
+on en ouvre un **par requête / par transaction**, puis on le ferme (try-with-resources).
 
----
+### `hbm2ddl.auto = validate`
+Hibernate **compare** les entités au schéma existant au démarrage et refuse de démarrer
+s'il y a une différence. Il ne modifie jamais la base. `create` ou `update` sont pratiques en
+développement mais dangereux en production : ils peuvent supprimer ou altérer des données.
 
-## Réponses aux questions
+### `persist` ou `merge`
+`persist` rend une **nouvelle** entité gérée et produit un `INSERT`. `merge` copie l'état d'un
+objet **détaché** (déjà en base) dans une entité gérée et produit un `UPDATE`.
+`LivreRepository.save` choisit selon que l'`id` est `null` ou non.
 
-### Q0.1 — Pourquoi `jakarta.jakartaee-web-api` en `provided` ?
-Ces classes (`HttpServlet`, `@WebServlet`, etc.) sont **déjà fournies par Tomcat** (`lib/servlet-api.jar`…). On en a besoin pour **compiler**, mais pas dans le WAR : le serveur les **fournit** à l'exécution.
+### Dirty checking
+Dans `LivreService.modifier`, on charge le livre **dans** la transaction et on appelle les
+setters. Au commit, Hibernate compare l'objet à son état initial et génère lui-même l'`UPDATE` :
+aucun appel à `save` n'est nécessaire.
 
-Si on la passait en `compile`, le jar serait copié dans `WEB-INF/lib` :
-- les mêmes classes existeraient **deux fois** (dans Tomcat et dans le WAR). Tomcat refuse de charger ce jar, et sur d'autres serveurs cela provoque des conflits de chargement de classes (`ClassCastException`, `LinkageError`) ;
-- le WAR serait plus lourd pour rien ;
-- `jakartaee-web-api` contient aussi des API que Tomcat n'implémente pas (JPA, CDI, EJB…) : le code compilerait, mais planterait à l'exécution.
+### Côté propriétaire de la relation (`mappedBy`)
+`Emprunt.livre` (`@ManyToOne` + `@JoinColumn(name = "livre_id")`) est le **côté propriétaire** :
+c'est lui qui contient la clé étrangère. `Livre.emprunts` (`@OneToMany(mappedBy = "livre")`)
+est le côté **inverse** : il sert seulement à naviguer et n'écrit rien en base.
 
-### Q0.2 — Pourquoi ne pas mettre les identifiants de la base en dur dans le code ?
-- Un dépôt Git garde **tout l'historique** : un mot de passe poussé une fois reste lisible, même après l'avoir supprimé dans un commit suivant. Sur un dépôt public, des robots scannent GitHub en permanence à la recherche de secrets.
-- Le même code doit tourner sur plusieurs environnements (mon PC, le serveur de test, la production) avec des identifiants différents, sans être recompilé.
+### LAZY ou EAGER
+Toutes les relations sont en `LAZY` : les données liées ne sont chargées que si on les
+utilise. `EAGER` chargerait tout à chaque fois, même quand ce n'est pas utile. Quand on sait
+qu'on va avoir besoin des données liées, on les charge explicitement avec `JOIN FETCH`
+(c'est le cas dans `EmpruntRepository`).
 
-Deux autres moyens de les externaliser :
-1. une **DataSource JNDI** déclarée dans le `context.xml` de Tomcat : l'application la récupère par son nom, les identifiants restent dans la configuration du serveur ;
-2. un **fichier de configuration externe** (`.properties`), hors du dépôt et listé dans le `.gitignore` ; ou un **gestionnaire de secrets** (HashiCorp Vault, AWS Secrets Manager…).
+### Concurrence : verrou pessimiste
+Deux étudiants qui empruntent le dernier exemplaire en même temps : sans verrou, les deux
+lisent « 1 disponible » et les deux réussissent. `EmpruntService.enregistrerEmprunt` charge le
+livre avec `LockModeType.PESSIMISTIC_WRITE`. PostgreSQL génère `SELECT … FOR NO KEY UPDATE` :
+la deuxième transaction **attend** la fin de la première, relit `0 disponible` et est refusée
+(`LivreIndisponibleException`). Logs : [`docs/logs-emprunter.txt`](docs/logs-emprunter.txt).
 
-### QA.1 — Pourquoi un Record est-il immuable ? Quelle conséquence sur la thread-safety ?
-Les composants d'un Record sont des champs **`private final`**, initialisés une seule fois par le constructeur, et le Record **n'a pas de setter**. Une fois créé, un `Livre` ne peut plus changer.
+### Bean Validation
+Les contraintes sont écrites **une seule fois**, sur l'entité (`@NotBlank`, `@Min`, `@Pattern`,
+`@Email`). `LivreService.valider` les vérifie, y ajoute la règle « disponibles ≤ total » et lève
+une `ValidationException` avec un message par champ, affiché sous le champ dans le formulaire.
 
-Dans une application web, **une seule instance de Servlet** traite toutes les requêtes, chacune dans son propre **thread**. Un objet immuable peut être partagé entre plusieurs threads **sans risque** : aucun thread ne peut le modifier pendant qu'un autre le lit, donc pas de données incohérentes et pas besoin de `synchronized`.
-
-Nuance : l'immuabilité est **superficielle**. Un Record contenant une `List` modifiable reste modifiable de l'intérieur. Il faudrait alors faire une copie défensive (`List.copyOf(...)`).
-
-### QA.2 — Différence entre une sealed interface et une interface classique ?
-Une **interface classique** peut être implémentée par n'importe quelle classe, n'importe où, même plus tard dans une autre librairie. Une **sealed interface** donne la **liste fermée** de ses implémentations avec `permits` : ici, uniquement `EnCours`, `Rendu` et `EnRetard`.
-
-Bénéfice : le compilateur **connaît tous les cas possibles**. Dans un `switch` sur `StatutEmprunt`, il vérifie que chaque cas est traité, sans `default`. Pour le développeur, le modèle est explicite, et un oubli devient une erreur de compilation au lieu d'un bug en production.
-
-### QA.3 — Pourquoi le switch est-il exhaustif sans `default` ? Et si on ajoutait `Perdu` ?
-Comme `StatutEmprunt` est **sealed**, le compilateur sait qu'il n'existe que 3 sous-types. Le `switch` de `PenaliteCalculator` les couvre tous (avec une garde `when` pour distinguer « rendu à temps » et « rendu en retard »), il est donc **exhaustif** et le `default` est inutile.
-
-Si on ajoutait `record Perdu(LocalDate dateConstat) implements StatutEmprunt {}` (et `Perdu` dans le `permits`), **le projet ne compilerait plus** : *« the switch expression does not cover all possible input values »*. C'est voulu : le compilateur nous oblige à décider quelle pénalité appliquer à un livre perdu, dans tous les `switch` concernés. Avec un `default`, le nouveau cas serait passé **silencieusement** (pénalité à 0 €, par exemple).
-
-### QB.1 — Pourquoi le HTML standard ne supporte-t-il que GET et POST dans les formulaires ?
-Les formulaires HTML ont été conçus pour deux usages : **lire** une ressource (GET, comme une recherche) et **envoyer** des données au serveur (POST). L'attribut `method` de `<form>` n'accepte que ces deux valeurs. PUT et DELETE ont été envisagés pour HTML5, puis abandonnés.
-
-Pour faire un PUT ou un DELETE, il faut passer par JavaScript (`fetch`, `XMLHttpRequest`) ou simuler la méthode (champ caché `_method`). C'est pour cela que BiblioTech utilise `POST /livres/{id}` pour modifier et `POST /livres/{id}/delete` pour supprimer. La suppression passe par un formulaire POST, pas par un lien : **un GET ne doit jamais modifier les données**.
-
-### QB.2 — Différence entre `${livre.titre}` et `<c:out value="${livre.titre}" />` ?
-- `${…}` écrit directement dans le HTML insère la valeur **telle quelle**, sans échappement.
-- `<c:out>` **échappe** les caractères spéciaux HTML : `<` devient `&lt;`, `>` devient `&gt;`, `&` devient `&amp;`, `"` devient `&#034;`, `'` devient `&#039;`.
-
-Exemple avec un livre dont le titre est `<b>Gras</b>` :
-- avec `${…}` : le navigateur reçoit `<b>Gras</b>` et affiche **Gras** en gras, car le HTML est interprété ;
-- avec `<c:out>` : le navigateur reçoit `&lt;b&gt;Gras&lt;/b&gt;` et affiche littéralement `<b>Gras</b>`.
-
-Avec `<script>…</script>` à la place de `<b>`, la première version **exécute du JavaScript** : c'est la faille XSS (voir bonus 2).
-
-### QB.3 — Que se passe-t-il sans PRG, avec un forward après l'INSERT ?
-Après l'ajout, la page de liste s'affiche, mais la barre d'adresse correspond toujours à la requête **POST** qui vient d'insérer le livre. Si l'utilisateur appuie sur **F5**, le navigateur lui propose de **renvoyer le formulaire** ; s'il accepte, le POST repart et le livre est **inséré une deuxième fois**. Le catalogue se remplit de doublons, et même un retour arrière peut redéclencher l'envoi.
-
-Avec le PRG, la Servlet répond par une redirection **302** vers `GET /livres` : F5 ne fait que recharger la liste.
-
-### QC.1 — Pourquoi créer `GenericDAO<T, ID>` dès le premier DAO ?
-1. **Cohérence et pas de répétition** : tous les DAO (`LivreDAO`, `EmpruntDAO`, plus tard `EtudiantDAO`) offrent le même contrat (`findAll`, `findById`, `save`, `update`, `delete`). Le code est prévisible et uniforme.
-2. **Découplage et testabilité** : le reste de l'application peut dépendre de l'interface plutôt que de la classe JDBC. On peut alors remplacer l'implémentation (un faux DAO en mémoire pour les tests, ou une version JPA plus tard) sans toucher aux Servlets.
-
-### QC.2 — Pourquoi `PreparedStatement` plutôt que `Statement` ?
-1. **Sécurité contre l'injection SQL** : les valeurs passent par des paramètres `?` et ne sont jamais collées dans le texte de la requête. Un titre comme `' OR '1'='1` est traité comme du texte, pas comme du SQL.
-2. **Performance** : la requête est **précompilée** une fois par la base, puis réexécutée avec d'autres valeurs.
-
-(En plus, les types sont gérés proprement : `setLong`, `setObject(LocalDate)`, `setNull`.)
-
-### QC.3 — Que se passe-t-il sans `setAutoCommit(false)` ?
-En mode auto-commit, **chaque requête est validée immédiatement**. Si une exception survient entre l'`UPDATE` du livre et l'`INSERT` de l'emprunt :
-- le livre a **perdu un exemplaire disponible** (l'`UPDATE` est déjà validé) ;
-- **aucun emprunt** n'a été enregistré ;
-- le `rollback()` ne peut plus rien annuler, puisque tout est déjà validé.
-
-La base est **incohérente** : un exemplaire a « disparu », et `exemplaires_disponibles` ne correspond plus au nombre d'emprunts réels. Avec `setAutoCommit(false)`, l'`UPDATE` et l'`INSERT` forment une seule transaction : soit les deux sont validés (`commit`), soit aucun (`rollback`).
+### Tests unitaires avec Mockito
+`LivreServiceTest` remplace le `LivreRepository` par un **mock** : on teste la logique du service
+(par exemple « un livre neuf a tous ses exemplaires disponibles ») **sans base de données**,
+donc rapidement et de façon reproductible.
 
 ---
 
-## Bonus 1 — Race condition sur le dernier exemplaire
+## 6. Exercice 7 — Trois pièges classiques de JPA
 
-### Étape 1 — Reproduction
-`RaceConditionTest` lance **deux threads** (Alice et Bob) qui appellent `enregistrerEmprunt` sur *Effective Java* (1 seul exemplaire) au même instant (`ExecutorService` + `CountDownLatch`). Pour rendre la démonstration reproductible, le test ralentit l'emprunt de 500 ms entre la vérification du stock et l'`UPDATE` (méthode `apresVerificationStock()`, qui ne fait rien en temps normal).
+### 7.1 `LazyInitializationException`
+`DiagnosticServlet` charge un livre, **ferme l'EntityManager**, puis lit `livre.getEmprunts()`.
+La collection est LAZY et il n'y a plus de session pour la charger, donc on obtient :
+`could not initialize proxy - no Session`.
 
-Résultat **avant correction** : `Emprunts réussis : 2 | stock final : -1`, test rouge.
+| URL | Résultat | Explication |
+|---|---|---|
+| `/diagnostic/lazy` | ❌ exception | collection LAZY lue après fermeture |
+| `/diagnostic/lazy-join-fetch` | ✅ 1 requête | `JOIN FETCH` charge livre + emprunts ensemble |
+| `/diagnostic/lazy-osiv` | ✅ 2 requêtes | EntityManager gardé ouvert pendant toute la requête |
 
-![Bonus 1 avant](docs/bonus1-avant.png)
+**Solution retenue : `JOIN FETCH`** (ou un DTO). *Open Session In View* fonctionne, mais c'est un
+**anti-pattern** : la connexion reste occupée pendant le rendu de la JSP, et des requêtes
+cachées peuvent partir depuis la vue (ce qui provoque des n+1 invisibles).
 
-### Étape 2 — Diagnostic
-1. Alice exécute `SELECT exemplaires_disponibles` et lit **1**.
-2. Bob exécute le même `SELECT` au même moment et lit **1** aussi : Alice n'a encore rien modifié.
-3. Chacun conclut « il en reste un », puis fait son `UPDATE … - 1` et son `INSERT`.
-4. Résultat : 2 emprunts et un stock à **−1**.
+### 7.2 Le problème n+1
+Colonne **« Emprunts en cours »** dans le catalogue.
 
-PostgreSQL utilise par défaut le niveau **READ COMMITTED** : chaque requête voit les données validées au moment où elle s'exécute, mais un simple `SELECT` **ne pose aucun verrou**. Rien n'empêche deux transactions de lire la même valeur puis d'agir sur une information devenue fausse. C'est un problème de type *« vérifier puis agir »* (*check-then-act*). READ COMMITTED évite de lire des données non validées, mais il ne protège pas cette séquence lecture → décision → écriture.
+| Version | URL | Requêtes SQL (6 livres) |
+|---|---|---|
+| Naïve | `/livres?naif=true` | **7** : 1 `select … from livre` + 6 `select … from emprunt where livre_id=?` |
+| Corrigée | `/livres` | **2** : la liste + 1 seule requête `LEFT JOIN … GROUP BY` |
 
-### Étape 3 — Correction retenue : `SELECT … FOR UPDATE`
+Avec 1 000 livres, la version naïve ferait 1 001 requêtes ; la version corrigée en fait toujours 2.
+
 ```sql
-SELECT exemplaires_disponibles FROM livre WHERE id = ? FOR UPDATE
+select l1_0.id, count(e1_0.id)
+from livre l1_0
+left join emprunt e1_0 on l1_0.id = e1_0.livre_id and e1_0.date_retour_effective is null
+group by l1_0.id
 ```
-`FOR UPDATE` **verrouille la ligne du livre** jusqu'au `commit` ou au `rollback`. La transaction de Bob **attend** qu'Alice ait terminé, puis lit le vrai stock (0) et reçoit une `LivreIndisponibleException`.
 
-Résultat **après correction** : `Emprunts réussis : 1 | stock final : 0`, test vert.
+**Pourquoi `GROUP BY` plutôt que `JOIN FETCH` ?** On veut seulement un **nombre**. `JOIN FETCH`
+chargerait tous les emprunts (historique compris) sous forme d'objets Java pour les compter
+ensuite. `GROUP BY` laisse la base compter et ne renvoie que des nombres : moins de mémoire,
+moins de données transférées, et la pagination reste possible. Le `LEFT JOIN` avec la condition
+dans le `ON` garde les livres sans emprunt en cours (affichés avec 0).
 
-![Bonus 1 après](docs/bonus1-apres.png)
+### 7.3 Cycle de sérialisation JSON
+`Livre → emprunts → Emprunt → livre → emprunts → …` : sérialiser un livre en JSON boucle à
+l'infini (Yasson : `Generating incomplete JSON` / référence récursive). `CycleJsonTest` le montre :
+sans correction, le test échoue sur `jsonb.toJson(livre)`.
 
-**Pourquoi pas la contrainte `CHECK (exemplaires_disponibles >= 0)` ?**
-- `FOR UPDATE` **empêche** le problème : le deuxième emprunt est refusé proprement, avec une exception métier claire et un message compréhensible pour l'utilisateur.
-- La contrainte `CHECK` ne fait que **détecter** le problème au moment de l'`UPDATE` : la transaction de Bob échoue avec une erreur SQL générique (violation de contrainte), qu'il faudrait reconnaître et traduire.
-- Le niveau `SERIALIZABLE` fonctionnerait aussi, mais une transaction en conflit est annulée avec une erreur de sérialisation, et il faut prévoir de **la rejouer**. C'est plus lourd à gérer.
-
-Les deux approches sont complémentaires : `FOR UPDATE` dans le code, et une contrainte `CHECK` dans la base comme **filet de sécurité** contre toute autre écriture fautive.
+**Correction :** `@JsonbTransient` sur `Livre.emprunts` (champ et getter). Le JSON devient :
+```json
+{"anneePublication":2008,"auteur":"Robert C. Martin","exemplairesDisponibles":3,"exemplairesTotal":3,"titre":"Clean Code"}
+```
+Équivalents avec Jackson : `@JsonIgnore`, ou `@JsonManagedReference` / `@JsonBackReference`.
+**En pratique, la meilleure solution est de ne pas exposer les entités** dans une API mais des
+**DTO** dédiés. Cela évite aussi les `LazyInitializationException` pendant la sérialisation.
 
 ---
 
-## Bonus 2 — Le piège XSS dans la recherche
+## 7. Captures d'écran
 
-### Étape 1 — Exploit
-La page catalogue affichait la recherche **sans échappement** :
-```jsp
-<p>Résultats pour : ${param.q}</p>
-```
-En recherchant `<script>alert('XSS pwned')</script>`, le code est injecté tel quel dans la page, et le navigateur l'**exécute** :
-
-![XSS](docs/bonus2-xss.png)
-
-### Étape 2 — Correction
-```jsp
-<p>Résultats pour : <c:out value="${param.q}" /></p>
-```
-`<c:out>` échappe `<` et `>`. Le navigateur affiche le texte `<script>alert('XSS pwned')</script>` au lieu de l'exécuter :
-
-![XSS corrigé](docs/bonus2-corrige.png)
-
-### Étape 3 — Où d'autre ce risque existe-t-il ?
-Toutes les données suivantes viennent d'un utilisateur et sont réinjectées dans une page. Elles passent **toutes** par `<c:out>` dans BiblioTech :
-
-| Page | Donnée réaffichée |
+| Fichier | Contenu |
 |---|---|
-| `livres/list.jsp` | recherche `param.q` (texte « Résultats pour » et valeur du champ de recherche) |
-| `livres/list.jsp` | titre, auteur de chaque livre |
-| `livres/list.jsp` | message de confirmation « Livre « *titre* » ajouté » (il contient le titre saisi) |
-| `livres/detail.jsp` | titre (dans `<title>` et `<h1>`), auteur |
-| `livres/form.jsp` | valeurs saisies réaffichées dans les champs (`value="…"`) |
-| `livres/form.jsp` | messages d'erreur de validation |
-| `emprunts/list.jsp` | titre du livre, nom et prénom de l'étudiant |
+| `docs/logs-emprunter.txt` | SQL généré pour un emprunt (verrou `for no key update`, insert, update) |
+| `docs/catalogue.png` | catalogue des livres |
+| `docs/formulaire.png` | formulaire d'ajout / modification |
+| `docs/emprunt-9.png`, `docs/emprunt-10.png` | emprunts enregistrés |
+| `docs/emprunts.png` | liste des emprunts en cours |
+| `docs/catalogue-n+1-naif.png` | 7.2 — catalogue, version naïve (7 requêtes) |
+| `docs/catalogue-n+1-corrige.png` | 7.2 — catalogue, version corrigée (2 requêtes) |
+| `docs/cycle-json-apres.png` | 7.3 — test vert après `@JsonbTransient` |
 
-Le cas le plus dangereux serait le **titre ou l'auteur d'un livre** : ils sont **enregistrés en base**. Sans `<c:out>`, un livre nommé `<script>…</script>` exécuterait son code **chez tous les visiteurs du catalogue**. C'est un **XSS stocké**, plus grave que le **XSS réfléchi** de la recherche, qui ne touche que la personne qui ouvre le lien piégé.
+![Catalogue corrigé](docs/catalogue-n+1-corrige.png)
+
+---
+
+## 8. Problèmes rencontrés et solutions
+
+| Problème | Cause | Solution |
+|---|---|---|
+| `ClassNotFoundException: jakarta.persistence…` sur Tomcat | le sujet met `jakarta.persistence-api` en `provided`, mais Tomcat n'est pas un serveur Jakarta EE complet et ne fournit pas JPA | dépendance en scope `compile` |
+| `${env.DB_URL}` non remplacé | Hibernate ne résout pas les variables d'environnement dans `persistence.xml` | `JpaUtil` lit `System.getenv` et passe les propriétés à `createEntityManagerFactory` |
+| `ClassNotFoundException: jakarta.validation.Validation` | Eclipse a retiré `Maven Dependencies` du Deployment Assembly après un *Maven → Update Project* | ré-ajout via Properties → Deployment Assembly |
+| `JsonbException: org.eclipse.yasson.JsonBindingProvider not found` au démarrage d'Hibernate | Hibernate 6 cherche une implémentation JSON-B, que Tomcat ne fournit pas | ajout de `org.eclipse:yasson` |
+| « Publishing failed… could not delete » | fichiers du workspace verrouillés par la synchronisation OneDrive | arrêt de Tomcat, pause de OneDrive, *Clean*, redémarrage |
+| Avertissement Mockito « self-attaching » | Mockito s'attache dynamiquement à la JVM | sans conséquence sur les tests |
+| Test `EmpruntServiceTest` du sujet | il mocke les repositories, alors que `EmpruntService` utilise directement l'`EntityManager` (verrou pessimiste) | tests du service faits sur `LivreService` ; `EmpruntService` vérifié par les logs SQL |
