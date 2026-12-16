@@ -127,4 +127,51 @@ public class Livre {
     public String toString() {
         return "Livre{id=" + id + ", titre='" + titre + "', auteur='" + auteur + "'}";
     }
+
+    // ===================== TP3 - 2.6 : pattern Builder =====================
+
+    /** Point d'entrée : Livre.builder().titre("...").auteur("...")...build() */
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    /**
+     * Construit un Livre étape par étape, avec des noms explicites
+     * (plus lisible qu'un constructeur à 4 paramètres dont 2 sont des int).
+     */
+    public static final class Builder {
+
+        private String titre;
+        private String auteur;
+        private int anneePublication;
+        private int exemplairesTotal = 1;      // valeur par défaut raisonnable
+
+        private Builder() {
+        }
+
+        public Builder titre(String titre) {
+            this.titre = titre;
+            return this;
+        }
+
+        public Builder auteur(String auteur) {
+            this.auteur = auteur;
+            return this;
+        }
+
+        public Builder anneePublication(int anneePublication) {
+            this.anneePublication = anneePublication;
+            return this;
+        }
+
+        public Builder exemplairesTotal(int exemplairesTotal) {
+            this.exemplairesTotal = exemplairesTotal;
+            return this;
+        }
+
+        /** Crée le livre : un livre neuf a tous ses exemplaires disponibles. */
+        public Livre build() {
+            return new Livre(titre, auteur, anneePublication, exemplairesTotal);
+        }
+    }
 }

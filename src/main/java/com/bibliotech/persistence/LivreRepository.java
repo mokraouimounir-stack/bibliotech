@@ -102,4 +102,35 @@ public class LivreRepository implements JpaRepository<Livre, Long> {
             return resultat;
         }
     }
+
+    // ===================== TP3 : pagination =====================
+
+    /**
+     * Une "page" de livres : page 0 = les 'size' premiers, page 1 = les suivants...
+     * setFirstResult / setMaxResults deviennent "OFFSET ... LIMIT ..." en SQL.
+     */
+    public List<Livre> findAll(int page, int size) {
+        try (EntityManager em = JpaUtil.newEntityManager()) {
+            return em.createQuery("SELECT l FROM Livre l ORDER BY l.titre, l.id", Livre.class)
+                     .setFirstResult(page * size)
+                     .setMaxResults(size)
+                     .getResultList();
+        }
+    }
+
+    /** Recherche paginée par mot-clé (titre ou auteur). */
+    public List<Livre> rechercher(String motCle, int page, int size) {
+        try (EntityManager em = JpaUtil.newEntityManager()) {
+            return em.createQuery("""
+                    SELECT l FROM Livre l
+                    WHERE LOWER(l.titre)  LIKE LOWER(CONCAT('%', :q, '%'))
+                       OR LOWER(l.auteur) LIKE LOWER(CONCAT('%', :q, '%'))
+                    ORDER BY l.titre, l.id
+                    """, Livre.class)
+                     .setParameter("q", motCle)
+                     .setFirstResult(page * size)
+                     .setMaxResults(size)
+                     .getResultList();
+        }
+    }
 }

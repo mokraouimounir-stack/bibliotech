@@ -7,6 +7,7 @@ import com.bibliotech.persistence.Tx;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
+import jakarta.ws.rs.NotFoundException;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -14,13 +15,16 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Règles métier du catalogue. La Servlet ne parle QU'À cette classe,
+ * Règles métier du catalogue. La couche REST (LivreResource) ne parle QU'À cette classe,
  * jamais directement au Repository ni à JPA.
  */
 public class LivreService {
 
     private static final Validator VALIDATOR =
             Validation.buildDefaultValidatorFactory().getValidator();
+
+    /** Taille de page maximale : un client ne peut pas demander 1 million de livres d'un coup. */
+    public static final int TAILLE_MAX = 100;
 
     private final LivreRepository repo;
 
@@ -39,8 +43,18 @@ public class LivreService {
         return repo.findAll();
     }
 
+    /** TP3 : liste paginée (page commence à 0). */
+    public List<Livre> lister(int page, int size) {
+        return repo.findAll(pageValide(page), tailleValide(size));
+    }
+
     public List<Livre> rechercher(String motCle) {
         return repo.rechercher(motCle);
+    }
+
+    /** TP3 : recherche paginée. */
+    public List<Livre> rechercher(String motCle, int page, int size) {
+        return repo.rechercher(motCle, pageValide(page), tailleValide(size));
     }
 
     public Optional<Livre> chercher(Long id) {
@@ -49,7 +63,7 @@ public class LivreService {
 
     /**
      * Nombre d'emprunts en cours pour chaque livre (id du livre -> nombre).
-     * versionNaive = true : démonstration du problème n+1 (exercice 7.2).
+     * versionNaive = true : démonstration du problème n+1 (TP JPA, exercice 7.2).
      */
     public Map<Long, Long> empruntsEnCoursParLivre(boolean versionNaive) {
         return versionNaive ? repo.compterEmpruntsEnCoursNaif() : repo.compterEmpruntsEnCours();
@@ -66,14 +80,13 @@ public class LivreService {
 
     /**
      * Modification : on charge le livre DANS la transaction, on change ses champs,
-     * et Hibernate détecte tout seul les changements au commit (dirty checking) :
-     * pas besoin d'appeler save() ni d'écrire un UPDATE.
+     * et Hibernate détecte tout seul les changements au commit (dirty checking).
      */
     public Livre modifier(Long id, String titre, String auteur, int annee, int total, int disponibles) {
         return Tx.inTransaction(em -> {
             Livre livre = em.find(Livre.class, id);
             if (livre == null) {
-                throw new IllegalArgumentException("Livre introuvable : " + id);
+                throw new NotFoundException("Livre introuvable : " + id);      // -> 404
             }
             livre.setTitre(titre);
             livre.setAuteur(auteur);
@@ -85,7 +98,11 @@ public class LivreService {
         });
     }
 
+    /** Suppression : 404 si le livre n'existe pas (au lieu de "réussir" sans rien faire). */
     public void supprimer(Long id) {
+        if (repo.findById(id).isEmpty()) {
+            throw new NotFoundException("Livre introuvable : " + id);
+        }
         repo.deleteById(id);
     }
 
@@ -107,5 +124,15 @@ public class LivreService {
         if (!erreurs.isEmpty()) {
             throw new ValidationException(erreurs);
         }
+    }
+
+    // ---------- pagination : on borne les valeurs envoyées par le client ----------
+
+    private static int pageValide(int page) {
+        return Math.max(page, 0);
+    }
+
+    private static int tailleValide(int size) {
+        return Math.min(Math.max(size, 1), TAILLE_MAX);
     }
 }
