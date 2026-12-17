@@ -1,0 +1,123 @@
+# =====================================================================
+#  BiblioTech - API REST (TP3)  -  requêtes de test
+#  À exécuter avec VS Code (extension "REST Client") ou IntelliJ.
+#  Couvre les codes : 200, 201, 204, 400, 404, 409.
+#  (Les requêtes avec token / 401 / 403 seront ajoutées à l'exercice 5.)
+# =====================================================================
+
+@baseUrl = http://localhost:8080/bibliotech/api
+
+### ---------- 200 OK : test JAX-RS ----------
+GET {{baseUrl}}/helloWorld
+
+### ---------- 200 OK : liste des livres ----------
+GET {{baseUrl}}/livres
+
+### ---------- 200 OK : recherche + pagination ----------
+GET {{baseUrl}}/livres?q=java&page=0&size=10
+
+### ---------- 200 OK : détail d'un livre ----------
+GET {{baseUrl}}/livres/1
+
+### ---------- 404 Not Found : livre inexistant ----------
+GET {{baseUrl}}/livres/999
+
+### ---------- 201 Created + Location : créer un livre ----------
+# @name creerLivre
+POST {{baseUrl}}/livres
+Content-Type: application/json
+
+{
+  "titre": "Refactoring",
+  "auteur": "Martin Fowler",
+  "anneePublication": 2018,
+  "exemplairesTotal": 2
+}
+
+### ---------- 200 OK : modifier (PUT = mise à jour intégrale) ----------
+PUT {{baseUrl}}/livres/{{creerLivre.response.body.id}}
+Content-Type: application/json
+
+{
+  "titre": "Refactoring 2nd edition",
+  "auteur": "Martin Fowler",
+  "anneePublication": 2019,
+  "exemplairesTotal": 3,
+  "exemplairesDisponibles": 3
+}
+
+### ---------- 204 No Content : supprimer ----------
+DELETE {{baseUrl}}/livres/{{creerLivre.response.body.id}}
+
+### ---------- 404 Not Found : le livre supprimé n'existe plus ----------
+GET {{baseUrl}}/livres/{{creerLivre.response.body.id}}
+
+### ---------- 400 Bad Request : Bean Validation (@Valid sur le DTO) ----------
+POST {{baseUrl}}/livres
+Content-Type: application/json
+
+{
+  "titre": "",
+  "auteur": "Moi",
+  "anneePublication": 1200,
+  "exemplairesTotal": 2
+}
+
+### ---------- 400 Bad Request : règle métier (disponibles > total) ----------
+PUT {{baseUrl}}/livres/4
+Content-Type: application/json
+
+{
+  "titre": "Design Patterns",
+  "auteur": "Erich Gamma et al.",
+  "anneePublication": 1994,
+  "exemplairesTotal": 2,
+  "exemplairesDisponibles": 5
+}
+
+### ---------- 400 Bad Request : JSON mal formé ----------
+POST {{baseUrl}}/livres
+Content-Type: application/json
+
+{titre:
+
+### ---------- 200 OK : liste des emprunts ----------
+GET {{baseUrl}}/emprunts
+
+### ---------- 201 Created + Location : emprunter ----------
+# @name emprunter
+POST {{baseUrl}}/emprunts
+Content-Type: application/json
+
+{
+  "livreId": 4,
+  "etudiantId": 1,
+  "dureeJours": 14
+}
+
+### ---------- 404 Not Found : étudiant inexistant ----------
+POST {{baseUrl}}/emprunts
+Content-Type: application/json
+
+{
+  "livreId": 2,
+  "etudiantId": 99,
+  "dureeJours": 7
+}
+
+### ---------- 200 OK : rendre l'emprunt créé ci-dessus ----------
+# (l'id est à la fin du header Location de la requête "emprunter")
+POST {{baseUrl}}/emprunts/{{emprunter.response.headers.Location}}/retour
+
+### ---------- 409 Conflict : emprunt déjà rendu ----------
+POST {{baseUrl}}/emprunts/11/retour
+
+### ---------- 409 Conflict : livre indisponible (Effective Java n'a qu'1 exemplaire, déjà emprunté) ----------
+POST {{baseUrl}}/emprunts
+Content-Type: application/json
+
+{
+  "livreId": 1,
+  "etudiantId": 2,
+  "dureeJours": 7
+}
