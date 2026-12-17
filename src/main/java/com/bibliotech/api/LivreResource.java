@@ -22,6 +22,7 @@ import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.SecurityContext;
 import jakarta.ws.rs.core.UriInfo;
 
 import java.net.URI;
@@ -30,7 +31,9 @@ import java.util.List;
 /**
  * Ressource REST du catalogue : /api/livres
  * Aucune logique métier ici : on traduit HTTP <-> DTO et on délègue au LivreService.
- * (@RolesAllowed sera réellement appliqué à l'exercice 5, quand la sécurité sera branchée.)
+ * Sécurité en 2 couches (defense in depth) :
+ *  1. @RolesAllowed("ADMIN") : refus dès la couche REST (403) ;
+ *  2. le service revérifie le rôle (estAdmin) avant toute écriture.
  */
 @Path("/livres")
 @Produces(MediaType.APPLICATION_JSON)
@@ -40,7 +43,10 @@ public class LivreResource {
     @Inject
     LivreService service;
 
-    /** GET /api/livres?q=...&page=0&size=20 -> 200 + liste */
+    @Context
+    SecurityContext sec;
+
+    /** GET /api/livres?q=...&page=0&size=20 -> 200 + liste (tout utilisateur connecté) */
     @GET
     public List<LivreReadDTO> list(@DefaultValue("")   @QueryParam("q")    String q,
                                    @DefaultValue("0")  @QueryParam("page") int page,
@@ -63,7 +69,7 @@ public class LivreResource {
     @POST
     @RolesAllowed("ADMIN")
     public Response create(@Valid LivreCreateDTO dto, @Context UriInfo uri) {
-        Livre livre = service.creer(dto.toEntity());
+        Livre livre = service.creer(dto.toEntity(), estAdmin());
         URI location = uri.getAbsolutePathBuilder()
                           .path(String.valueOf(livre.getId()))
                           .build();
@@ -79,7 +85,7 @@ public class LivreResource {
     public LivreReadDTO update(@PathParam("id") long id, @Valid LivreUpdateDTO dto) {
         return LivreReadDTO.from(service.modifier(id,
                 dto.titre(), dto.auteur(), dto.anneePublication(),
-                dto.exemplairesTotal(), dto.exemplairesDisponibles()));
+                dto.exemplairesTotal(), dto.exemplairesDisponibles(), estAdmin()));
     }
 
     /** DELETE /api/livres/{id} -> 204 No Content */
@@ -87,7 +93,11 @@ public class LivreResource {
     @Path("/{id}")
     @RolesAllowed("ADMIN")
     public Response delete(@PathParam("id") long id) {
-        service.supprimer(id);
+        service.supprimer(id, estAdmin());
         return Response.noContent().build();
+    }
+
+    private boolean estAdmin() {
+        return sec != null && sec.isUserInRole("ADMIN");
     }
 }

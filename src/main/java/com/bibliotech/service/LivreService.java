@@ -7,6 +7,7 @@ import com.bibliotech.persistence.Tx;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
+import jakarta.ws.rs.ForbiddenException;
 import jakarta.ws.rs.NotFoundException;
 
 import java.util.LinkedHashMap;
@@ -15,8 +16,9 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Règles métier du catalogue. La couche REST (LivreResource) ne parle QU'À cette classe,
- * jamais directement au Repository ni à JPA.
+ * Règles métier du catalogue. La couche REST (LivreResource) ne parle QU'À cette classe.
+ * TP3 - exercice 6 : les écritures vérifient AUSSI le rôle ADMIN ici (defense in depth),
+ * même si @RolesAllowed("ADMIN") le fait déjà dans la ressource.
  */
 public class LivreService {
 
@@ -37,7 +39,7 @@ public class LivreService {
         this.repo = repo;
     }
 
-    // ---------- lectures ----------
+    // ---------- lectures (tout utilisateur connecté) ----------
 
     public List<Livre> lister() {
         return repo.findAll();
@@ -69,10 +71,34 @@ public class LivreService {
         return versionNaive ? repo.compterEmpruntsEnCoursNaif() : repo.compterEmpruntsEnCours();
     }
 
-    // ---------- écritures ----------
+    // ---------- écritures : réservées aux ADMIN (exercice 6) ----------
+
+    public Livre creer(Livre livre, boolean estAdmin) {
+        exigerAdmin(estAdmin, "créer un livre");
+        return creer(livre);
+    }
+
+    public Livre modifier(Long id, String titre, String auteur, int annee, int total, int disponibles,
+                          boolean estAdmin) {
+        exigerAdmin(estAdmin, "modifier un livre");
+        return modifier(id, titre, auteur, annee, total, disponibles);
+    }
+
+    public void supprimer(Long id, boolean estAdmin) {
+        exigerAdmin(estAdmin, "supprimer un livre");
+        supprimer(id);
+    }
+
+    private static void exigerAdmin(boolean estAdmin, String action) {
+        if (!estAdmin) {
+            throw new ForbiddenException("Seul un ADMIN peut " + action + ".");   // -> 403
+        }
+    }
+
+    // ---------- implémentations (package-private : utilisées par les tests du package) ----------
 
     /** Règle métier : un livre neuf a tous ses exemplaires disponibles. */
-    public Livre creer(Livre livre) {
+    Livre creer(Livre livre) {
         livre.setExemplairesDisponibles(livre.getExemplairesTotal());
         valider(livre);
         return repo.save(livre);                 // save() ouvre sa propre transaction
@@ -81,8 +107,9 @@ public class LivreService {
     /**
      * Modification : on charge le livre DANS la transaction, on change ses champs,
      * et Hibernate détecte tout seul les changements au commit (dirty checking).
+     * Grâce à @Version, une modification concurrente provoque une OptimisticLockException (409).
      */
-    public Livre modifier(Long id, String titre, String auteur, int annee, int total, int disponibles) {
+    Livre modifier(Long id, String titre, String auteur, int annee, int total, int disponibles) {
         return Tx.inTransaction(em -> {
             Livre livre = em.find(Livre.class, id);
             if (livre == null) {
@@ -99,7 +126,7 @@ public class LivreService {
     }
 
     /** Suppression : 404 si le livre n'existe pas (au lieu de "réussir" sans rien faire). */
-    public void supprimer(Long id) {
+    void supprimer(Long id) {
         if (repo.findById(id).isEmpty()) {
             throw new NotFoundException("Livre introuvable : " + id);
         }

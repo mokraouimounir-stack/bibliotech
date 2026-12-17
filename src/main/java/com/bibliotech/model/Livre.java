@@ -10,6 +10,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -49,6 +50,16 @@ public class Livre {
     @Min(value = 0, message = "Le nombre de disponibles ne peut pas être négatif.")
     @Column(name = "exemplaires_disponibles", nullable = false)
     private int exemplairesDisponibles;
+
+    /**
+     * TP3 - exercice 6 : verrouillage OPTIMISTE.
+     * Hibernate ajoute "WHERE version = ?" à chaque UPDATE et incrémente la version.
+     * Si une autre transaction a modifié la ligne entre-temps, 0 ligne n'est mise à jour
+     * -> OptimisticLockException -> 409 Conflict (au lieu de perdre une mise à jour).
+     */
+    @Version
+    @Column(name = "version", nullable = false)
+    private long version;
 
     /**
      * Côté "inverse" de la relation : c'est Emprunt.livre qui possède la clé étrangère.
@@ -116,6 +127,11 @@ public class Livre {
 
     public void setExemplairesDisponibles(int exemplairesDisponibles) {
         this.exemplairesDisponibles = exemplairesDisponibles;
+    }
+
+    /** Pas de setter : c'est Hibernate, et lui seul, qui fait évoluer la version. */
+    public long getVersion() {
+        return version;
     }
 
     @JsonbTransient   // 7.3 : Yasson lit les getters, on le met aussi ici
