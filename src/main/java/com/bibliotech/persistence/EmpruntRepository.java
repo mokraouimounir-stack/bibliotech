@@ -57,7 +57,7 @@ public class EmpruntRepository implements JpaRepository<Emprunt, Long> {
         });
     }
 
-    /** Emprunts non rendus (en cours ou en retard), pour la page /emprunts. */
+    /** Emprunts non rendus (en cours ou en retard). */
     public List<Emprunt> findNonRendus() {
         try (EntityManager em = JpaUtil.newEntityManager()) {
             return em.createQuery("""
@@ -71,12 +71,13 @@ public class EmpruntRepository implements JpaRepository<Emprunt, Long> {
         }
     }
 
-    /** Emprunts non rendus d'un étudiant (demandé par le sujet). */
+    /** Emprunts non rendus d'un étudiant (TP JPA). */
     public List<Emprunt> findEnCoursPourEtudiant(Long etudiantId) {
         try (EntityManager em = JpaUtil.newEntityManager()) {
             return em.createQuery("""
                     SELECT e FROM Emprunt e
                     JOIN FETCH e.livre
+                    JOIN FETCH e.etudiant
                     WHERE e.etudiant.id = :etudiantId
                       AND e.dateRetourEffective IS NULL
                     ORDER BY e.dateRetourPrevue
@@ -86,7 +87,22 @@ public class EmpruntRepository implements JpaRepository<Emprunt, Long> {
         }
     }
 
-    /** Emprunts en retard : date prévue dépassée et pas encore rendus (demandé par le sujet). */
+    /** TP3 : TOUS les emprunts d'un étudiant (en cours + rendus) -> GET /api/emprunts pour un USER. */
+    public List<Emprunt> findByEtudiant(Long etudiantId) {
+        try (EntityManager em = JpaUtil.newEntityManager()) {
+            return em.createQuery("""
+                    SELECT e FROM Emprunt e
+                    JOIN FETCH e.livre
+                    JOIN FETCH e.etudiant
+                    WHERE e.etudiant.id = :etudiantId
+                    ORDER BY e.dateEmprunt DESC
+                    """, Emprunt.class)
+                     .setParameter("etudiantId", etudiantId)
+                     .getResultList();
+        }
+    }
+
+    /** Emprunts en retard : date prévue dépassée et pas encore rendus. */
     public List<Emprunt> findEnRetard() {
         try (EntityManager em = JpaUtil.newEntityManager()) {
             return em.createQuery("""

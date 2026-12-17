@@ -1,0 +1,100 @@
+Microsoft Windows [version 10.0.26300.10251]
+(c) Microsoft Corporation. Tous droits réservés.
+
+C:\Users\mokra>curl -i -X POST http://localhost:8080/bibliotech/api/livres -H "Content-Type: application/json" -d "{\"titre\":\"Refactoring\",\"auteur\":\"Martin Fowler\",\"anneePublication\":2018,\"exemplairesTotal\":2}"
+HTTP/1.1 201
+Location: http://localhost:8080/bibliotech/api/livres/7
+Content-Type: application/json
+Content-Length: 127
+Date: Thu, 17 Dec 2026 11:16:58 GMT
+
+{"anneePublication":2018,"auteur":"Martin Fowler","exemplairesDisponibles":2,"exemplairesTotal":2,"id":7,"titre":"Refactoring"}
+C:\Users\mokra>curl -i -X PUT http://localhost:8080/bibliotech/api/livres/7 -H "Content-Type: application/json" -d "{\"titre\":\"Refactoring 2nd edition\",\"auteur\":\"Martin Fowler\",\"anneePublication\":2019,\"exemplairesTotal\":3,\"exemplairesDisponibles\":3}"
+HTTP/1.1 200
+Content-Type: application/json
+Content-Length: 139
+Date: Thu, 17 Dec 2026 11:26:49 GMT
+
+{"anneePublication":2019,"auteur":"Martin Fowler","exemplairesDisponibles":3,"exemplairesTotal":3,"id":7,"titre":"Refactoring 2nd edition"}
+C:\Users\mokra>curl -i -X PUT http://localhost:8080/bibliotech/api/livres/7 -H "Content-Type: application/json" -d "{\"titre\":\"Refactoring 2nd edition\",\"auteur\":\"Martin Fowler\",\"anneePublication\":2019,\"exemplairesTotal\":3,\"exemplairesDisponibles\":3}"
+HTTP/1.1 200
+Content-Type: application/json
+Content-Length: 139
+Date: Thu, 17 Dec 2026 11:27:43 GMT
+
+{"anneePublication":2019,"auteur":"Martin Fowler","exemplairesDisponibles":3,"exemplairesTotal":3,"id":7,"titre":"Refactoring 2nd edition"}
+C:\Users\mokra>curl -i -X DELETE http://localhost:8080/bibliotech/api/livres/7
+HTTP/1.1 204
+Date: Thu, 17 Dec 2026 11:27:59 GMT
+
+
+C:\Users\mokra>curl -i http://localhost:8080/bibliotech/api/livres/7
+HTTP/1.1 404
+Content-Type: text/html;charset=utf-8
+Content-Language: fr
+Content-Length: 636
+Date: Thu, 17 Dec 2026 11:28:06 GMT
+
+<!doctype html><html lang="fr"><head><title>État HTTP 404 – Non trouvé</title><style type="text/css">body {font-family:Tahoma,Arial,sans-serif;} h1, h2, h3, b {color:white;background-color:#525D76;} h1 {font-size:22px;} h2 {font-size:16px;} h3 {font-size:14px;} p {font-size:12px;} a {color:black;} .line {height:1px;background-color:#525D76;border:none;}</style></head><body><h1>État HTTP 404 – Non trouvé</h1><hr class="line" /><p><b>Type</b> Rapport d'état</p><p><b>message</b> Not Found</p><p><b>description</b> La ressource demandée n'est pas disponible.</p><hr class="line" /><h3>Apache Tomcat/10.1.36</h3></body></html>
+C:\Users\mokra>curl -i -X POST http://localhost:8080/bibliotech/api/emprunts -H "Content-Type: application/json" -d "{\"livreId\":4,\"etudiantId\":1,\"dureeJours\":14}"
+HTTP/1.1 201
+Location: http://localhost:8080/bibliotech/api/emprunts/11
+Content-Length: 0
+Date: Thu, 17 Dec 2026 11:29:53 GMT
+
+
+C:\Users\mokra>curl -i -X POST http://localhost:8080/bibliotech/api/emprunts/11/retour
+HTTP/1.1 200
+Content-Type: application/json
+Content-Length: 206
+Date: Thu, 17 Dec 2026 11:30:03 GMT
+
+{"dateEmprunt":"2026-12-17","dateRetourEffective":"2026-12-17","dateRetourPrevue":"2026-12-31","etudiantId":1,"etudiantNumero":"ET123456","id":11,"livreId":4,"livreTitre":"Design Patterns","statut":"RENDU"}
+C:\Users\mokra>curl -i -X POST http://localhost:8080/bibliotech/api/emprunts/11/retour
+HTTP/1.1 500
+Content-Type: text/html;charset=utf-8
+Content-Language: fr
+Content-Length: 4243
+Date: Thu, 17 Dec 2026 11:30:12 GMT
+Connection: close
+
+<!doctype html><html lang="fr"><head><title>État HTTP 500 – Erreur interne du serveur</title><style type="text/css">body {font-family:Tahoma,Arial,sans-serif;} h1, h2, h3, b {color:white;background-color:#525D76;} h1 {font-size:22px;} h2 {font-size:16px;} h3 {font-size:14px;} p {font-size:12px;} a {color:black;} .line {height:1px;background-color:#525D76;border:none;}</style></head><body><h1>État HTTP 500 – Erreur interne du serveur</h1><hr class="line" /><p><b>Type</b> Rapport d'exception</p><p><b>message</b> Request failed.</p><p><b>description</b> Le serveur a rencontré une erreur interne qui l'a empêché de satisfaire la requête.</p><p><b>exception</b></p><pre>jakarta.servlet.ServletException: java.lang.IllegalStateException: Cet emprunt a déjà été rendu.
+        org.glassfish.jersey.servlet.WebComponent.serviceImpl(WebComponent.java:412)
+        org.glassfish.jersey.servlet.WebComponent.service(WebComponent.java:349)
+        org.glassfish.jersey.servlet.ServletContainer.service(ServletContainer.java:358)
+        org.glassfish.jersey.servlet.ServletContainer.service(ServletContainer.java:312)
+        org.glassfish.jersey.servlet.ServletContainer.service(ServletContainer.java:205)
+        org.apache.tomcat.websocket.server.WsFilter.doFilter(WsFilter.java:51)
+</pre><p><b>cause mère</b></p><pre>java.lang.IllegalStateException: Cet emprunt a déjà été rendu.
+        com.bibliotech.service.EmpruntService.lambda$1(EmpruntService.java:103)
+        com.bibliotech.persistence.Tx.lambda$0(Tx.java:40)
+        com.bibliotech.persistence.Tx.inTransaction(Tx.java:25)
+        com.bibliotech.persistence.Tx.inTransaction(Tx.java:39)
+        com.bibliotech.service.EmpruntService.enregistrerRetour(EmpruntService.java:97)
+        com.bibliotech.api.EmpruntResource.retour(EmpruntResource.java:62)
+        java.base&#47;jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+        java.base&#47;java.lang.reflect.Method.invoke(Method.java:580)
+        org.glassfish.jersey.server.model.internal.ResourceMethodInvocationHandlerFactory.lambda$static$0(ResourceMethodInvocationHandlerFactory.java:52)
+        org.glassfish.jersey.server.model.internal.AbstractJavaResourceMethodDispatcher$1.run(AbstractJavaResourceMethodDispatcher.java:146)
+        org.glassfish.jersey.server.model.internal.AbstractJavaResourceMethodDispatcher.invoke(AbstractJavaResourceMethodDispatcher.java:189)
+        org.glassfish.jersey.server.model.internal.JavaResourceMethodDispatcherProvider$TypeOutInvoker.doDispatch(JavaResourceMethodDispatcherProvider.java:219)
+        org.glassfish.jersey.server.model.internal.AbstractJavaResourceMethodDispatcher.dispatch(AbstractJavaResourceMethodDispatcher.java:93)
+        org.glassfish.jersey.server.model.ResourceMethodInvoker.invoke(ResourceMethodInvoker.java:478)
+        org.glassfish.jersey.server.model.ResourceMethodInvoker.apply(ResourceMethodInvoker.java:400)
+        org.glassfish.jersey.server.model.ResourceMethodInvoker.apply(ResourceMethodInvoker.java:81)
+        org.glassfish.jersey.server.ServerRuntime$1.run(ServerRuntime.java:274)
+        org.glassfish.jersey.internal.Errors$1.call(Errors.java:248)
+        org.glassfish.jersey.internal.Errors$1.call(Errors.java:244)
+        org.glassfish.jersey.internal.Errors.process(Errors.java:292)
+        org.glassfish.jersey.internal.Errors.process(Errors.java:274)
+        org.glassfish.jersey.internal.Errors.process(Errors.java:244)
+        org.glassfish.jersey.process.internal.RequestScope.runInScope(RequestScope.java:266)
+        org.glassfish.jersey.server.ServerRuntime.process(ServerRuntime.java:253)
+        org.glassfish.jersey.server.ApplicationHandler.handle(ApplicationHandler.java:696)
+        org.glassfish.jersey.servlet.WebComponent.serviceImpl(WebComponent.java:397)
+        org.glassfish.jersey.servlet.WebComponent.service(WebComponent.java:349)
+        org.glassfish.jersey.servlet.ServletContainer.service(ServletContainer.java:358)
+        org.glassfish.jersey.servlet.ServletContainer.service(ServletContainer.java:312)
+        org.glassfish.jersey.servlet.ServletContainer.service(ServletContainer.java:205)
+        org.apache.tomcat.websocket.server.WsFilter.doFilter(WsFilter.java:51)
+</pre><p><b>note</b> La trace complète de la cause mère de cette erreur est disponible dans les fichiers journaux de ce serveur.</p><hr class="line" /><h3>Apache Tomcat/10.1.36</h3></body></html>
