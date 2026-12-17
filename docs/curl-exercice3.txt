@@ -1,0 +1,70 @@
+Microsoft Windows [version 10.0.26300.10251]
+(c) Microsoft Corporation. Tous droits réservés.
+
+C:\Users\mokra>curl -i -X POST http://localhost:8080/bibliotech/api/livres -H "Content-Type: application/json" -d "{\"titre\":\"\",\"auteur\":\"Moi\",\"anneePublication\":1200,\"exemplairesTotal\":2}"
+HTTP/1.1 400
+Content-Type: application/json
+Content-Length: 225
+Date: Thu, 17 Dec 2026 11:48:56 GMT
+Connection: close
+
+{"status":400,"error":"Bad Request","violations":[{"field":"anneePublication","error":"doit être supérieur ou égal à 1500"},{"field":"titre","error":"ne doit pas être vide"}],"timestamp":"2026-12-17T11:48:56.101159800Z"}
+C:\Users\mokra>curl -i -X PUT http://localhost:8080/bibliotech/api/livres/4 -H "Content-Type: application/json" -d "{\"titre\":\"Design Patterns\",\"auteur\":\"Erich Gamma et al.\",\"anneePublication\":1994,\"exemplairesTotal\":2,\"exemplairesDisponibles\":5}"
+HTTP/1.1 400
+Content-Type: application/json
+Content-Length: 192
+Date: Thu, 17 Dec 2026 11:49:16 GMT
+Connection: close
+
+{"status":400,"error":"Bad Request","violations":[{"field":"exemplairesDisponibles","error":"Les disponibles ne peuvent pas dépasser le total."}],"timestamp":"2026-12-17T11:49:16.047943100Z"}
+C:\Users\mokra>
+C:\Users\mokra>curl -i -X POST http://localhost:8080/bibliotech/api/livres -H "Content-Type: application/json" -d "{titre:"
+HTTP/1.1 400
+Content-Type: application/json
+Content-Length: 128
+Date: Thu, 17 Dec 2026 11:49:22 GMT
+Connection: close
+
+{"status":400,"error":"Bad Request","message":"Corps JSON invalide ou mal formé.","timestamp":"2026-12-17T11:49:22.549958800Z"}
+C:\Users\mokra>curl -i http://localhost:8080/bibliotech/api/livres/999
+HTTP/1.1 404
+Content-Type: application/json
+Content-Length: 104
+Date: Thu, 17 Dec 2026 11:49:27 GMT
+
+{"status":404,"error":"Not Found","message":"livre id=999","timestamp":"2026-12-17T11:49:27.175108500Z"}
+C:\Users\mokra>curl -i -X POST http://localhost:8080/bibliotech/api/emprunts -H "Content-Type: application/json" -d "{\"livreId\":2,\"etudiantId\":99,\"dureeJours\":7}"
+HTTP/1.1 404
+Content-Type: application/json
+Content-Length: 114
+Date: Thu, 17 Dec 2026 11:49:31 GMT
+
+{"status":404,"error":"Not Found","message":"Étudiant inconnu : 99","timestamp":"2026-12-17T11:49:31.098180200Z"}
+C:\Users\mokra>curl -i -X POST http://localhost:8080/bibliotech/api/emprunts/11/retour
+HTTP/1.1 409
+Content-Type: application/json
+Content-Length: 124
+Date: Thu, 17 Dec 2026 11:49:35 GMT
+
+{"status":409,"error":"Conflict","message":"Cet emprunt a déjà été rendu.","timestamp":"2026-12-17T11:49:35.334618700Z"}
+C:\Users\mokra>curl -i -X POST http://localhost:8080/bibliotech/api/emprunts -H "Content-Type: application/json" -d "{\"livreId\":1,\"etudiantId\":2,\"dureeJours\":7}"
+HTTP/1.1 201
+Location: http://localhost:8080/bibliotech/api/emprunts/12
+Content-Length: 0
+Date: Thu, 17 Dec 2026 11:49:49 GMT
+
+
+C:\Users\mokra>curl -i http://localhost:8080/bibliotech/api/nimporte-quoi
+HTTP/1.1 404
+Content-Type: application/json
+Content-Length: 110
+Date: Thu, 17 Dec 2026 11:49:54 GMT
+
+{"status":404,"error":"Not Found","message":"HTTP 404 Not Found","timestamp":"2026-12-17T11:49:54.305481300Z"}
+C:\Users\mokra>curl -i -X POST http://localhost:8080/bibliotech/api/emprunts -H "Content-Type: application/json" -d "{\"livreId\":1,\"etudiantId\":2,\"dureeJours\":7}"
+HTTP/1.1 409
+Content-Type: application/json
+Content-Length: 142
+Date: Thu, 17 Dec 2026 11:50:30 GMT
+
+{"status":409,"error":"Conflict","message":"Plus aucun exemplaire disponible pour le livre n°1","timestamp":"2026-12-17T11:50:30.299160500Z"}

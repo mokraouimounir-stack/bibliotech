@@ -15,7 +15,7 @@
     </properties>
 
     <dependencies>
-        <!-- ===== Fourni par Tomcat : Servlets, JSP, EL ===== -->
+        <!-- ===== Fourni par Tomcat : Servlets, annotations ===== -->
         <dependency>
             <groupId>jakarta.platform</groupId>
             <artifactId>jakarta.jakartaee-web-api</artifactId>
@@ -40,17 +40,11 @@
             <artifactId>jersey-media-json-binding</artifactId>
             <version>${jersey.version}</version>
         </dependency>
-
-        <!-- ===== JSTL (pages JSP, supprimées à l'exercice 2) ===== -->
+        <!-- Exercice 3 : active @Valid sur les paramètres des ressources JAX-RS -->
         <dependency>
-            <groupId>jakarta.servlet.jsp.jstl</groupId>
-            <artifactId>jakarta.servlet.jsp.jstl-api</artifactId>
-            <version>3.0.0</version>
-        </dependency>
-        <dependency>
-            <groupId>org.glassfish.web</groupId>
-            <artifactId>jakarta.servlet.jsp.jstl</artifactId>
-            <version>3.0.1</version>
+            <groupId>org.glassfish.jersey.ext</groupId>
+            <artifactId>jersey-bean-validation</artifactId>
+            <version>${jersey.version}</version>
         </dependency>
 
         <!-- ===== Driver PostgreSQL ===== -->
