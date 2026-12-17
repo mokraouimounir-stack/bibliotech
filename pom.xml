@@ -47,6 +47,13 @@
             <version>${jersey.version}</version>
         </dependency>
 
+        <!-- ===== Exercice 5 : hachage des mots de passe (BCrypt) ===== -->
+        <dependency>
+            <groupId>org.mindrot</groupId>
+            <artifactId>jbcrypt</artifactId>
+            <version>0.4</version>
+        </dependency>
+
         <!-- ===== Driver PostgreSQL ===== -->
         <dependency>
             <groupId>org.postgresql</groupId>

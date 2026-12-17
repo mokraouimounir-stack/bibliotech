@@ -1,0 +1,2 @@
+déc. 17, 2026 1:29:01 PM com.bibliotech.security.JaasInitializer contextInitialized
+INFOS: JAAS : configuration chargée (BiblioTechLogin, BiblioTechToken) depuis C:\...\jaas.conf
