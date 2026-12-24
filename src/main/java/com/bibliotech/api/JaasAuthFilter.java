@@ -15,6 +15,7 @@ import jakarta.ws.rs.ext.Provider;
 import javax.security.auth.Subject;
 import javax.security.auth.login.LoginContext;
 import javax.security.auth.login.LoginException;
+import java.util.Set;
 
 /**
  * Filtre d'AUTHENTIFICATION exécuté avant chaque ressource :
@@ -29,6 +30,9 @@ import javax.security.auth.login.LoginException;
 public class JaasAuthFilter implements ContainerRequestFilter {
 
     private static final String PREFIXE = "Bearer ";
+
+    /** Routes lisibles sans token (GET) : la documentation de l'API (exercice 9). */
+    private static final Set<String> DOCUMENTATION = Set.of("openapi.json", "openapi.yaml");
 
     @Override
     public void filter(ContainerRequestContext ctx) {
@@ -55,13 +59,17 @@ public class JaasAuthFilter implements ContainerRequestFilter {
     }
 
     /**
-     * Seule route sans token : POST /api/login (égalité STRICTE, pas startsWith : voir question bonus B.1).
+     * Routes sans token, par égalité STRICTE du chemin (pas startsWith : voir question bonus B.1) :
+     * - POST /api/login ;
+     * - GET  /api/openapi.json et /api/openapi.yaml (documentation).
      * getPath() renvoie le chemin relatif à /api, ex. "login" ou "livres/3".
      */
     private static boolean estRoutePublique(ContainerRequestContext ctx) {
         String chemin = ctx.getUriInfo().getPath();
         chemin = chemin.replaceAll("^/+", "").replaceAll("/+$", "");
-        return HttpMethod.POST.equals(ctx.getMethod()) && "login".equals(chemin);
+        String methode = ctx.getMethod();
+        return (HttpMethod.POST.equals(methode) && "login".equals(chemin))
+            || (HttpMethod.GET.equals(methode) && DOCUMENTATION.contains(chemin));
     }
 
     /** 401 + header WWW-Authenticate (indique au client QUEL schéma d'authentification utiliser). */

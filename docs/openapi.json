@@ -1,0 +1,558 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "BiblioTech API",
+    "description": "API REST de la bibliothèque : catalogue, emprunts, authentification par token (POST /api/login, puis header Authorization: Bearer \u003Ctoken\u003E).",
+    "version": "1.0"
+  },
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/api/login": {
+      "post": {
+        "operationId": "login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "default response",
+            "content": {
+              "application/json": {
+
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/emprunts": {
+      "get": {
+        "operationId": "list",
+        "responses": {
+          "default": {
+            "description": "default response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EmpruntReadDTO"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmpruntCreateDTO"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "default response",
+            "content": {
+              "application/json": {
+
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/emprunts/{id}": {
+      "get": {
+        "operationId": "get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmpruntReadDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/emprunts/{id}/retour": {
+      "post": {
+        "operationId": "retour",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmpruntReadDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/helloWorld": {
+      "get": {
+        "operationId": "hello",
+        "responses": {
+          "default": {
+            "description": "default response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/livres": {
+      "get": {
+        "operationId": "list_1",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": ""
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LivreReadDTO"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "create_1",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LivreCreateDTO"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "default response",
+            "content": {
+              "application/json": {
+
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/livres/{id}": {
+      "get": {
+        "operationId": "get_1",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LivreReadDTO"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LivreUpdateDTO"
+              }
+            }
+          }
+        },
+        "responses": {
+          "default": {
+            "description": "default response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LivreReadDTO"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default response",
+            "content": {
+              "application/json": {
+
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/params/path/{id}": {
+      "get": {
+        "operationId": "path",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/params/query": {
+      "get": {
+        "operationId": "query",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": ""
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 10
+            }
+          }
+        ],
+        "responses": {
+          "default": {
+            "description": "default response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "LoginRequest": {
+        "type": "object",
+        "properties": {
+          "login": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        }
+      },
+      "EmpruntCreateDTO": {
+        "required": [
+          "etudiantId",
+          "livreId"
+        ],
+        "type": "object",
+        "properties": {
+          "livreId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "etudiantId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "dureeJours": {
+            "maximum": 60,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "EmpruntReadDTO": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "livreId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "livreTitre": {
+            "type": "string"
+          },
+          "etudiantId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "etudiantNumero": {
+            "type": "string"
+          },
+          "dateEmprunt": {
+            "type": "string",
+            "format": "date"
+          },
+          "dateRetourPrevue": {
+            "type": "string",
+            "format": "date"
+          },
+          "dateRetourEffective": {
+            "type": "string",
+            "format": "date"
+          },
+          "statut": {
+            "type": "string"
+          }
+        }
+      },
+      "LivreCreateDTO": {
+        "required": [
+          "auteur",
+          "titre"
+        ],
+        "type": "object",
+        "properties": {
+          "titre": {
+            "maxLength": 255,
+            "minLength": 0,
+            "type": "string"
+          },
+          "auteur": {
+            "maxLength": 255,
+            "minLength": 0,
+            "type": "string"
+          },
+          "anneePublication": {
+            "maximum": 2100,
+            "minimum": 1500,
+            "type": "integer",
+            "format": "int32"
+          },
+          "exemplairesTotal": {
+            "minimum": 0,
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "LivreReadDTO": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "titre": {
+            "type": "string"
+          },
+          "auteur": {
+            "type": "string"
+          },
+          "anneePublication": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "exemplairesTotal": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "exemplairesDisponibles": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "LivreUpdateDTO": {
+        "required": [
+          "auteur",
+          "titre"
+        ],
+        "type": "object",
+        "properties": {
+          "titre": {
+            "maxLength": 255,
+            "minLength": 0,
+            "type": "string"
+          },
+          "auteur": {
+            "maxLength": 255,
+            "minLength": 0,
+            "type": "string"
+          },
+          "anneePublication": {
+            "maximum": 2100,
+            "minimum": 1500,
+            "type": "integer",
+            "format": "int32"
+          },
+          "exemplairesTotal": {
+            "minimum": 0,
+            "type": "integer",
+            "format": "int32"
+          },
+          "exemplairesDisponibles": {
+            "minimum": 0,
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}
