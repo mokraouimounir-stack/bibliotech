@@ -1,251 +1,218 @@
-# BiblioTech — Modernisation JPA / Hibernate
+BiblioTech — Backend REST sécurisé, testé et industrialisable
 
-**Auteur :** Mounir Mokraoui
-**Cours :** Introduction à JPA et Hibernate — TP01 (Samir Miloudi)
-**Branche :** `jpa`. La branche `main` contient la version JDBC d'origine (TP Java EE), laissée intacte.
+Auteur : Mounir Mokraoui
+Cours : Construire une API REST sécurisée avec Jakarta EE — TP01 (Samir Miloudi)
+Branche : tp3 (construite à partir de jpa). main = TP Java EE/JDBC, jpa = TP JPA/Hibernate : ces deux branches sont restées intactes.
 
-Ce TP remplace la couche d'accès aux données JDBC (DAO + SQL écrit à la main) de BiblioTech
-par **JPA 3.1 / Hibernate 6**, ajoute une **couche Service** (transactions et règles métier),
-la **validation Bean Validation**, des **tests unitaires**, et traite trois problèmes classiques
-de JPA : `LazyInitializationException`, le problème **n+1** et le **cycle JSON**.
+L'application BiblioTech (TP JPA) est transformée en API REST JSON : JAX-RS (Jersey) sur Tomcat, DTO, validation, erreurs JSON homogènes, authentification JAAS + token, rôles USER/ADMIN, règles métier sécurisées, tests unitaires et d'intégration, logs JSON, documentation OpenAPI et test de charge.
 
----
-
-## 1. Technologies
-
-| Élément | Version |
-|---|---|
-| Java | 21 |
-| Jakarta EE (Servlet / JSP / JSTL) | 10 |
-| Serveur | Apache Tomcat 10.1.36 |
-| JPA / Hibernate ORM | 3.1 / 6.5.2.Final |
-| Bean Validation / Hibernate Validator | 3.0 / 8.0.1.Final |
-| JSON-B (Yasson) | 3.0.4 |
-| Base de données | PostgreSQL 18 |
-| Tests | JUnit 5, Mockito 5, AssertJ |
-| Build | Maven (WAR) |
-
----
-
-## 2. Architecture
-
-```
-Navigateur
-   │  HTTP
+1. Technologies
+Élément	Version
+Java / Jakarta EE	21 / 10
+Serveur	Apache Tomcat 10.1.36
+JAX-RS	Jersey 3.1.8 (+ HK2, JSON-B Yasson, Bean Validation)
+Persistance	JPA 3.1 / Hibernate 6.5.2, PostgreSQL 18 (prod), H2 (tests)
+Sécurité	JAAS (JDK) + jBCrypt 0.4
+Tests	JUnit 5, Mockito, AssertJ, REST-Assured 5.5
+Industrialisation	Surefire / Failsafe, Logback + logstash-encoder, Swagger (OpenAPI 3), k6
+2. Architecture
+Client HTTP (curl, .http, REST-Assured, k6)
+   │  JSON + "Authorization: Bearer <token>"
    ▼
-Servlet (web)            ← lit la requête, appelle le Service, choisit la JSP (pattern PRG)
-   │
+JaasAuthFilter (@Provider)      ← 401 si token absent/invalide ; installe le SecurityContext
    ▼
-Service (service)        ← règles métier + transactions (Tx.inTransaction)
-   │
+RolesAllowedDynamicFeature      ← 403 si le rôle manque (@RolesAllowed)
    ▼
-Repository (persistence) ← JPQL, EntityManager
-   │
+Resources JAX-RS (api)          ← HTTP <-> DTO, aucune règle métier
    ▼
-Entités JPA (model)      ← Livre, Etudiant, Emprunt
-   │  Hibernate
+Services (service)              ← règles métier, droits (USER/ADMIN), transactions
    ▼
-PostgreSQL
-```
-
-```
+Repositories (persistence)      ← JPQL, pagination
+   ▼
+Entités JPA (model) ── Hibernate ── PostgreSQL / H2
+ExceptionMapper (api.erreurs)   ← toute exception -> réponse JSON (400/401/403/404/409/500)
 src/main/java/com/bibliotech/
-├── model/        Livre, Etudiant, Emprunt (entités), StatutEmprunt, PenaliteCalculator, ValidationException
-├── persistence/  JpaUtil, Tx, JpaRepository, LivreRepository, EtudiantRepository, EmpruntRepository
-├── service/      LivreService, EmpruntService, LivreIndisponibleException
-├── web/          LivreServlet, EmpruntServlet, HealthServlet, DiagnosticServlet
-└── dao/          DatabaseConnection (conservée uniquement pour HealthServlet)
-src/main/resources/META-INF/persistence.xml
-src/main/webapp/WEB-INF/livres/, WEB-INF/emprunts/   (JSP)
-src/test/java/    PartieATest, LivreServiceTest, CycleJsonTest
-docs/             captures d'écran et logs
-sql/schema.sql    création des tables et données de test
-```
+├── api/            JerseyConfig, LivreResource, EmpruntResource, AuthResource, JaasAuthFilter,
+│                   HelloResource, ParamsResource
+├── api/dto/        LivreCreateDTO, LivreUpdateDTO, LivreReadDTO, EmpruntCreateDTO, EmpruntReadDTO, LoginRequest
+├── api/erreurs/    ErreurJson + 8 ExceptionMapper
+├── security/       UserPrincipal, RolePrincipal, DbLoginModule, TokenLoginModule, TokenStore,
+│                   callbacks, JaasSecurityContext, JaasInitializer, PasswordHasher
+├── service/        LivreService, EmpruntService, LivreIndisponibleException
+├── persistence/    JpaUtil, Tx, LivreRepository, EmpruntRepository, EtudiantRepository, UtilisateurRepository
+└── model/          Livre (Builder, @Version), Etudiant, Emprunt, Utilisateur
+src/main/resources/ jaas.conf, logback.xml, META-INF/persistence.xml (PostgreSQL)
+src/test/resources/ META-INF/persistence.xml (H2 : bibliotechTestPU)
+sql/                schema.sql, securite.sql
+loadtest/livres.js  test de charge k6
+bibliotech-api.http requêtes de test (200, 201, 204, 400, 404, 409)
+docs/               captures, sorties curl, logs, résultats Maven / k6, openapi.json
+3. Installation et lancement
+Base : dans pgAdmin, sur la base bibliotech, exécuter sql/schema.sql puis sql/securite.sql.
+Identifiants : variables d'environnement DB_URL, DB_USER, DB_PASSWORD (Tomcat → Open launch configuration → Environment). Aucun mot de passe dans le code.
+Déploiement : projet Maven dans Eclipse, vérifier Properties → Deployment Assembly (Maven Dependencies → WEB-INF/lib), Tomcat 10.1 → Start.
+Comptes de démonstration (mot de passe secret) :
+login	rôles	étudiant lié
+admin	ADMIN, USER	aucun (bibliothécaire)
+alice	USER	Alice Martin (ET123456)
+bob	USER	Bob Durand (ET234567)
+Utilisation :
+curl -X POST http://localhost:8080/bibliotech/api/login -H "Content-Type: application/json" -d "{\"login\":\"alice\",\"password\":\"secret\"}"
+curl http://localhost:8080/bibliotech/api/livres -H "Authorization: Bearer <token>"
 
----
+Toutes les requêtes sont prêtes dans bibliotech-api.http.
 
-## 3. Installation et lancement
+Tests : mvn test (unitaires) ou mvn verify (unitaires + intégration). Aucune base externe nécessaire.
+4. Endpoints
+Méthode	URL	Rôle	Réponses
+POST	/api/login	public	200 + token, 400, 401
+GET	/api/livres?q=&page=&size=	USER	200 (paginé, size ≤ 100)
+GET	/api/livres/{id}	USER	200, 404
+POST	/api/livres	ADMIN	201 + Location, 400, 403
+PUT	/api/livres/{id}	ADMIN	200, 400, 403, 404, 409
+DELETE	/api/livres/{id}	ADMIN	204, 403, 404
+GET	/api/emprunts	USER (les siens) / ADMIN (tous)	200
+GET	/api/emprunts/{id}	propriétaire ou ADMIN	200, 403, 404
+POST	/api/emprunts	USER (pour lui-même) / ADMIN	201 + Location, 403, 404, 409
+POST	/api/emprunts/{id}/retour	propriétaire ou ADMIN	200, 403, 404, 409
+GET	/api/openapi.json	public	documentation OpenAPI 3
 
-### 3.1 Base de données
-1. Créer la base `bibliotech` dans PostgreSQL (pgAdmin).
-2. Exécuter `sql/schema.sql`.
+Format d'erreur unique : {"status":409,"error":"Conflict","message":"...","violations":[...],"timestamp":"..."}. La stack trace n'est jamais envoyée au client (journalisée côté serveur avec un identifiant d'erreur).
 
-### 3.2 Identifiants : variables d'environnement uniquement
-**Aucun mot de passe n'est écrit dans le code ni dans `persistence.xml`.**
-`JpaUtil` lit trois variables d'environnement et les transmet à Hibernate au démarrage :
+5. Flux d'authentification (JAAS + token)
+1. POST /api/login {login, password}
+      AuthResource -> LoginContext("BiblioTechLogin", SimpleCallbackHandler)
+      -> DbLoginModule : charge l'Utilisateur, vérifie actif + BCrypt
+      -> commit() : Subject <- UserPrincipal(login, userId, etudiantId) + RolePrincipal(s)
+      -> TokenStore.issue(subject) : 32 octets SecureRandom, valable 1 h
+   <- 200 {"token":"...","expiresIn":3600,"user":"alice","roles":["USER"]}
 
-| Variable | Exemple |
-|---|---|
-| `DB_URL` | `jdbc:postgresql://localhost:5432/bibliotech` |
-| `DB_USER` | `postgres` |
-| `DB_PASSWORD` | *(votre mot de passe)* |
+2. Chaque requête : Authorization: Bearer <token>
+      JaasAuthFilter -> LoginContext("BiblioTechToken", TokenCallbackHandler)
+      -> TokenLoginModule : TokenStore.valider(token) -> userId, recharge l'utilisateur en base
+         (compte toujours actif ? rôles à jour ?) -> Subject peuplé
+      -> JaasSecurityContext (adaptateur Subject JAAS -> SecurityContext JAX-RS)
+      -> @RolesAllowed (403) -> Resource -> Service (vérifie le propriétaire)
+Sans token → 401 "missing token" ; token inconnu/expiré → 401 "invalid token" (+ WWW-Authenticate: Bearer).
+Seules routes publiques : POST /api/login et GET /api/openapi.json|yaml, par égalité stricte du chemin.
+Preuve du chargement JAAS au démarrage : docs/jaas-boot.txt. Tests curl : docs/curl-exercice6.txt.
+6. Choix de conception
+Jersey plutôt que RESTEasy
 
-Dans Eclipse : **Servers → double-clic sur Tomcat → Open launch configuration → onglet Environment**.
-Les mêmes variables sont à ajouter dans les configurations d'exécution JUnit si besoin.
+Jersey est l'implémentation de référence de JAX-RS et fonctionne sur Tomcat avec 3 dépendances (jersey-container-servlet, jersey-hk2, jersey-media-json-binding). Il apporte RolesAllowedDynamicFeature, l'intégration Bean Validation et un conteneur HTTP du JDK réutilisé pour les tests REST. RESTEasy est surtout intéressant sur WildFly, où il est déjà intégré ; sur Tomcat, Jersey est le choix le plus direct.
 
-### 3.3 Déploiement
-1. Importer le projet Maven dans Eclipse (Enterprise Java and Web Developers).
-2. Vérifier **Properties → Deployment Assembly** : la ligne `Maven Dependencies → WEB-INF/lib` doit être présente.
-3. Ajouter le projet à Tomcat 10.1, puis **Start**.
-4. Ouvrir `http://localhost:8080/bibliotech/livres`.
+Utilisateur séparé d'Etudiant
 
-### 3.4 Tests
-Clic droit sur `src/test/java` → **Run As → JUnit Test** (ou `mvn test`).
-Résultat : **18 tests, 18 réussis**.
+Etudiant est une entité métier (numéro, nom, emprunts) ; Utilisateur porte l'authentification (login, hash BCrypt, rôles, actif). Les séparer permet :
 
----
+d'avoir des comptes sans étudiant (le bibliothécaire ADMIN : etudiant_id = NULL) ;
+de ne jamais exposer le hash avec les données métier ;
+de faire évoluer la sécurité (SSO, désactivation, rôles) sans toucher au métier. Lien @OneToOne optionnel et UNIQUE : un étudiant a au plus un compte.
+Pattern Builder pour Livre
 
-## 4. Ce qui a changé par rapport à la version JDBC
+Livre.builder().titre("Clean Code").auteur("Martin").anneePublication(2008).exemplairesTotal(3).build() remplace new Livre("Clean Code", "Martin", 2008, 3) où deux int se suivent et peuvent être inversés sans erreur de compilation. Le Builder nomme chaque valeur, donne une valeur par défaut (exemplairesTotal = 1) et centralise la règle « un livre neuf a tous ses exemplaires disponibles » dans build(). Alternatives écartées : constructeur télescopique (illisible), setters (objet modifiable et à moitié construit), méthode de fabrique statique (pratique pour 1 ou 2 paramètres, pas pour 4), Lombok @Builder (même résultat mais dépendance et génération de code cachée).
 
-| JDBC (branche `main`) | JPA (branche `jpa`) |
-|---|---|
-| `DatabaseConnection` + `DriverManager` | `EntityManagerFactory` unique (`JpaUtil`) |
-| SQL écrit à la main dans les DAO | JPQL dans les Repository, SQL généré par Hibernate |
-| `ResultSet` → objets, à la main | mapping automatique par annotations (`@Entity`, `@Column`…) |
-| `commit` / `rollback` dans chaque DAO | helper `Tx.inTransaction(...)` dans la couche Service |
-| `SELECT … FOR UPDATE` à la main | `LockModeType.PESSIMISTIC_WRITE` |
-| `UPDATE` explicite | *dirty checking* : Hibernate détecte les modifications au commit |
-| contrôles `if` dans la Servlet | Bean Validation (`@NotBlank`, `@Min`…) + `LivreService.valider` |
-| `EmpruntDetail` (DTO de jointure) | navigation `emprunt.getLivre().getTitre()` avec `JOIN FETCH` |
+DTO + ExceptionMapper + couche Service
 
-Fichiers supprimés : `LivreDAO`, `EmpruntDAO`, `GenericDAO`, `DAOException`, `TestConnexion`,
-`EmpruntDetail`, `RaceConditionTest`.
+Les entités ne sortent jamais de l'API (DTO record). Toutes les erreurs passent par un ExceptionMapper (format JSON unique). Les règles de droits sont dans les services (voir 6.1).
 
----
+7. Réponses aux questions
 
-## 5. Réponses aux questions
+1.1 — Comment Tomcat trouve JerseyConfig ? Au démarrage, Tomcat appelle les ServletContainerInitializer présents dans les JAR. Celui de jersey-container-servlet repère les sous-classes d'Application (ResourceConfig) annotées @ApplicationPath("/api") et enregistre la servlet Jersey sur /api/*. Sans @ApplicationPath, aucune servlet n'est créée : toutes les URL de l'API répondent 404, sauf à déclarer la servlet à la main dans web.xml.
 
-### EntityManagerFactory et EntityManager
-L'`EntityManagerFactory` est **coûteuse** à créer : elle lit `persistence.xml`, analyse toutes les
-entités, vérifie le schéma et ouvre le pool de connexions. On en crée donc **une seule** pour
-toute l'application (`JpaUtil`). L'`EntityManager`, lui, est **léger et non thread-safe** :
-on en ouvre un **par requête / par transaction**, puis on le ferme (try-with-resources).
+1.2 — Pourquoi jersey-hk2 ? Jersey a besoin d'un moteur d'injection de dépendances pour créer les ressources et injecter @Context / @Inject ; il n'en embarque pas : HK2 est ce moteur (JerseyConfig y déclare LivreService et EmpruntService). Dans Quarkus c'est CDI (ArC), dans Spring Boot le conteneur Spring : rien à ajouter.
 
-### `hbm2ddl.auto = validate`
-Hibernate **compare** les entités au schéma existant au démarrage et refuse de démarrer
-s'il y a une différence. Il ne modifie jamais la base. `create` ou `update` sont pratiques en
-développement mais dangereux en production : ils peuvent supprimer ou altérer des données.
+2.1 — Pourquoi des DTO ?
 
-### `persist` ou `merge`
-`persist` rend une **nouvelle** entité gérée et produit un `INSERT`. `merge` copie l'état d'un
-objet **détaché** (déjà en base) dans une entité gérée et produit un `UPDATE`.
-`LivreRepository.save` choisit selon que l'`id` est `null` ou non.
+Sécurité : on contrôle exactement ce qui sort (pas de champ sensible exposé par accident) et ce qui entre (pas de mass assignment sur id, version, exemplairesDisponibles).
+Lazy loading : sérialiser une entité déclenche ses relations LAZY hors transaction (LazyInitializationException), des cycles (TP JPA 7.3) ou des n+1. Les DTO sont construits à partir d'entités chargées avec JOIN FETCH.
+Découplage : le schéma de la base peut évoluer sans casser le contrat JSON des clients.
 
-### Dirty checking
-Dans `LivreService.modifier`, on charge le livre **dans** la transaction et on appelle les
-setters. Au commit, Hibernate compare l'objet à son état initial et génère lui-même l'`UPDATE` :
-aucun appel à `save` n'est nécessaire.
+2.2 — PUT vs PATCH et idempotence PUT remplace la ressource entière : l'envoyer deux fois donne le même état final, il est idempotent. PATCH applique une modification partielle qui ne l'est pas forcément (« +1 exemplaire » envoyé deux fois donne +2). Un client ou un proxy peut donc rejouer un PUT sans risque après un timeout, pas un PATCH ni un POST.
 
-### Côté propriétaire de la relation (`mappedBy`)
-`Emprunt.livre` (`@ManyToOne` + `@JoinColumn(name = "livre_id")`) est le **côté propriétaire** :
-c'est lui qui contient la clé étrangère. `Livre.emprunts` (`@OneToMany(mappedBy = "livre")`)
-est le côté **inverse** : il sert seulement à naviguer et n'écrit rien en base.
+2.3 — Pourquoi 201 + Location ? 201 dit « une ressource a été créée » et Location donne son URL : le client peut la relire sans deviner l'adresse. Répondre 200 partout casse le contrat HTTP : les clients, caches et outils ne distinguent plus une création d'une lecture.
 
-### LAZY ou EAGER
-Toutes les relations sont en `LAZY` : les données liées ne sont chargées que si on les
-utilise. `EAGER` chargerait tout à chaque fois, même quand ce n'est pas utile. Quand on sait
-qu'on va avoir besoin des données liées, on les charge explicitement avec `JOIN FETCH`
-(c'est le cas dans `EmpruntRepository`).
+3.1 — Bean Validation peut-elle vérifier que livreId existe ? Non : elle valide la forme (non nul, bornes, taille) sans accès à la base. L'existence se vérifie dans le Service, dans la même transaction que l'emprunt (le livre ne peut pas disparaître entre la vérification et l'utilisation), avec un 404 si absent. La Resource ne doit pas porter de règle métier ; le Repository ne fait qu'accéder aux données.
 
-### Concurrence : verrou pessimiste
-Deux étudiants qui empruntent le dernier exemplaire en même temps : sans verrou, les deux
-lisent « 1 disponible » et les deux réussissent. `EmpruntService.enregistrerEmprunt` charge le
-livre avec `LockModeType.PESSIMISTIC_WRITE`. PostgreSQL génère `SELECT … FOR NO KEY UPDATE` :
-la deuxième transaction **attend** la fin de la première, relit `0 disponible` et est refusée
-(`LivreIndisponibleException`). Logs : [`docs/logs-emprunter.txt`](docs/logs-emprunter.txt).
+4.1 — 401 ou 403 ? 401 Unauthorized = « je ne sais pas qui tu es » (token absent, invalide, expiré) : le client doit se (ré)authentifier. 403 Forbidden = « je sais qui tu es, mais tu n'as pas le droit » (alice qui crée un livre) : se reconnecter ne changera rien, le client affiche « accès refusé ».
 
-### Bean Validation
-Les contraintes sont écrites **une seule fois**, sur l'entité (`@NotBlank`, `@Min`, `@Pattern`,
-`@Email`). `LivreService.valider` les vérifie, y ajoute la règle « disponibles ≤ total » et lève
-une `ValidationException` avec un message par champ, affiché sous le champ dans le formulaire.
+5.1 — Un TokenStore en mémoire est-il stateless ? Pas totalement : il n'y a pas de session HTTP, mais le serveur garde la table des tokens.
 
-### Tests unitaires avec Mockito
-`LivreServiceTest` remplace le `LivreRepository` par un **mock** : on teste la logique du service
-(par exemple « un livre neuf a tous ses exemplaires disponibles ») **sans base de données**,
-donc rapidement et de façon reproductible.
+Scalabilité : avec plusieurs instances derrière un load-balancer, un token émis par A est inconnu de B (401). Il faut des sessions collantes ou un stockage partagé (Redis, base).
+Révocation : point fort ; retirer le token de la table le rend invalide immédiatement. Un JWT signé, réellement stateless, ne se révoque pas avant expiration sans liste noire… qui réintroduit un état.
+Simplicité : une ConcurrentHashMap, mais les tokens sont perdus au redémarrage. Choix adapté à une instance unique ; en production : JWT signé à courte durée ou store partagé.
 
----
+5.2 — Subject, Principal, SecurityContext
 
-## 6. Exercice 7 — Trois pièges classiques de JPA
+Principal = une identité (un nom ou un rôle) : UserPrincipal et RolePrincipal sont mon code, implémentant java.security.Principal (JDK).
+Subject = la personne authentifiée, qui regroupe ses Principals : objet standard JAAS, rempli par mes LoginModules.
+SecurityContext = la vue standard JAX-RS de l'utilisateur courant (getUserPrincipal(), isUserInRole()), utilisée par @RolesAllowed. JaasSecurityContext (mon code) adapte le Subject JAAS en SecurityContext.
 
-### 7.1 `LazyInitializationException`
-`DiagnosticServlet` charge un livre, **ferme l'EntityManager**, puis lit `livre.getEmprunts()`.
-La collection est LAZY et il n'y a plus de session pour la charger, donc on obtient :
-`could not initialize proxy - no Session`.
+6.1 — Pourquoi la règle « USER = pour lui-même » est-elle dans le Service ? C'est une règle métier : elle doit s'appliquer quel que soit le point d'entrée (REST, batch, autre ressource, tests). Dans la Resource, elle serait dupliquée et contournable par tout code appelant le service directement. Dans le service, elle est testable unitairement sans HTTP.
 
-| URL | Résultat | Explication |
-|---|---|---|
-| `/diagnostic/lazy` | ❌ exception | collection LAZY lue après fermeture |
-| `/diagnostic/lazy-join-fetch` | ✅ 1 requête | `JOIN FETCH` charge livre + emprunts ensemble |
-| `/diagnostic/lazy-osiv` | ✅ 2 requêtes | EntityManager gardé ouvert pendant toute la requête |
+6.2 — Le lost update sans @Version Livre à 1 disponible, deux retours simultanés : T1 lit 1, T2 lit 1 ; T1 écrit 2 et valide ; T2 écrit 2 et valide → 2 au lieu de 3, une mise à jour est perdue. Avec @Version, l'UPDATE devient ... WHERE id = ? AND version = 5 et incrémente la version : celui de T2 ne touche aucune ligne → OptimisticLockException → 409 Conflict, le client réessaie. (L'emprunt garde un verrou pessimiste : sur le dernier exemplaire, il vaut mieux faire attendre que faire échouer.)
 
-**Solution retenue : `JOIN FETCH`** (ou un DTO). *Open Session In View* fonctionne, mais c'est un
-**anti-pattern** : la connexion reste occupée pendant le rendu de la JSP, et des requêtes
-cachées peuvent partir depuis la vue (ce qui provoque des n+1 invisibles).
+6.3 — @RolesAllowed suffit-il ? Il protège l'entrée REST, mais une nouvelle ressource, un batch ou une annotation oubliée exposerait le service. Défense en profondeur : @RolesAllowed("ADMIN") refuse tôt (403), et LivreService revérifie estAdmin avant toute écriture. Une seule erreur ne suffit plus à ouvrir une faille.
 
-### 7.2 Le problème n+1
-Colonne **« Emprunts en cours »** dans le catalogue.
+8.1 — Pourquoi REST-Assured plutôt qu'appeler LivreResource.create(...) ? L'appel direct ne teste que le corps de la méthode et contourne tout ce que JAX-RS fait autour. REST-Assured envoie une vraie requête HTTP et vérifie en plus :
 
-| Version | URL | Requêtes SQL (6 livres) |
-|---|---|---|
-| Naïve | `/livres?naif=true` | **7** : 1 `select … from livre` + 6 `select … from emprunt where livre_id=?` |
-| Corrigée | `/livres` | **2** : la liste + 1 seule requête `LEFT JOIN … GROUP BY` |
+la sécurité : filtre JAAS (401) et @RolesAllowed (403) ; en appel direct, alice pourrait créer un livre ;
+la sérialisation et la validation : JSON ↔ DTO par JSON-B, @Valid → 400 avec violations, et les ExceptionMapper ;
+le contrat HTTP : route, verbe, code (201 et non 200), en-têtes (Location, WWW-Authenticate), Content-Type. Ces tests restent valables si l'implémentation interne est refactorée.
 
-Avec 1 000 livres, la version naïve ferait 1 001 requêtes ; la version corrigée en fait toujours 2.
+9.1 — Pourquoi séparer Surefire (*Test) et Failsafe (*IT) ? Les tests unitaires sont rapides et sans environnement (21 tests, ~4 s) : on les lance à chaque modification (mvn test). Les tests d'intégration ont besoin d'une base, d'un serveur, de ports, et sont plus lents (19 tests, ~29 s) : on les lance avec mvn verify (CI). Failsafe s'exécute après le package, ne s'arrête pas au premier échec (phase post-integration-test pour arrêter proprement l'environnement) et ne fait échouer le build qu'à verify. Risques à tout lancer dans mvn test : boucle de développement lente (on finit par -DskipTests), build cassé par des tests instables (réseau, port occupé, base indisponible) sans vrai bug, IT exécutés avant que l'artefact existe, ressources laissées ouvertes après un échec. Résultat : docs/maven-verify.txt (Surefire 21/21, Failsafe 19/19, BUILD SUCCESS).
 
-```sql
-select l1_0.id, count(e1_0.id)
-from livre l1_0
-left join emprunt e1_0 on l1_0.id = e1_0.livre_id and e1_0.date_retour_effective is null
-group by l1_0.id
-```
+Bonus
 
-**Pourquoi `GROUP BY` plutôt que `JOIN FETCH` ?** On veut seulement un **nombre**. `JOIN FETCH`
-chargerait tous les emprunts (historique compris) sous forme d'objets Java pour les compter
-ensuite. `GROUP BY` laisse la base compter et ne renvoie que des nombres : moins de mémoire,
-moins de données transférées, et la pagination reste possible. Le `LEFT JOIN` avec la condition
-dans le `ON` garde les livres sans emprunt en cours (affichés avec 0).
+B.1 — if (ctx.getUriInfo().getPath().startsWith("login")) return; Incorrect. startsWith exempte tout chemin commençant par « login », quel que soit le verbe : un futur /api/login-history, /api/loginAdmin/users ou /api/logins/export serait accessible sans token. Une route ajoutée plus tard hérite silencieusement de l'exemption. Correctif appliqué : égalité stricte sur le chemin normalisé et la méthode :
 
-### 7.3 Cycle de sérialisation JSON
-`Livre → emprunts → Emprunt → livre → emprunts → …` : sérialiser un livre en JSON boucle à
-l'infini (Yasson : `Generating incomplete JSON` / référence récursive). `CycleJsonTest` le montre :
-sans correction, le test échoue sur `jsonb.toJson(livre)`.
+java
+String chemin = ctx.getUriInfo().getPath().replaceAll("^/+", "").replaceAll("/+$", "");
+return HttpMethod.POST.equals(ctx.getMethod()) && "login".equals(chemin);
 
-**Correction :** `@JsonbTransient` sur `Livre.emprunts` (champ et getter). Le JSON devient :
-```json
-{"anneePublication":2008,"auteur":"Robert C. Martin","exemplairesDisponibles":3,"exemplairesTotal":3,"titre":"Clean Code"}
-```
-Équivalents avec Jackson : `@JsonIgnore`, ou `@JsonManagedReference` / `@JsonBackReference`.
-**En pratique, la meilleure solution est de ne pas exposer les entités** dans une API mais des
-**DTO** dédiés. Cela évite aussi les `LazyInitializationException` pendant la sérialisation.
+(liste blanche explicite ; même principe pour openapi.json).
 
----
+B.2 — log.info("Auth header for {}: {}", path, auth); Cette ligne écrit le token Bearer en clair dans des logs partagés par plusieurs équipes : quiconque lit ELK/Loki peut le copier et usurper l'utilisateur pendant sa durée de vie (1 h), y compris un ADMIN. Les logs sont aussi conservés longtemps, sauvegardés et exportés : le secret se diffuse hors de tout contrôle. Pour un en-tête Basic, ce serait le mot de passe lui-même.
+RGPD : le token est une donnée permettant d'agir au nom d'une personne identifiée ; le logger associé au chemin et à l'horodatage constitue un traitement de données personnelles non nécessaire (minimisation, art. 5), insuffisamment sécurisé (art. 32), accessible à des personnes non habilitées ; une fuite serait une violation de données à notifier (art. 33).
+Correctif : ne jamais logger de secrets ; logger le login et le résultat (LOGIN_OK / LOGIN_KO), comme le fait AuthResource (docs/logs-json.txt).
 
-## 7. Captures d'écran
+8. Tests et industrialisation
+Exercice	Livrable	Preuve
+7 — Repository (H2)	LivreRepositoryIT (pagination 25 → 10/10/5), JeuDeDonneesIT, DonneesDeTest	docs/maven-verify.txt
+8 — API REST	ApiRestIT : 10 tests (201, 400, 401, 403, 409) sur un serveur HTTP du JDK	docs/maven-verify.txt
+9.1 — Surefire / Failsafe	pom.xml	21 unitaires + 19 intégration, BUILD SUCCESS
+9.2 — Logs JSON	logback.xml, champs login, evenement, idErreur	docs/logs-json.txt
+9.3 — Charge k6	loadtest/livres.js	docs/k6-resultats.txt
+9.4 — OpenAPI 3	GET /api/openapi.json	docs/openapi.json
 
-| Fichier | Contenu |
-|---|---|
-| `docs/logs-emprunter.txt` | SQL généré pour un emprunt (verrou `for no key update`, insert, update) |
-| `docs/catalogue.png` | catalogue des livres |
-| `docs/formulaire.png` | formulaire d'ajout / modification |
-| `docs/emprunt-9.png`, `docs/emprunt-10.png` | emprunts enregistrés |
-| `docs/emprunts.png` | liste des emprunts en cours |
-| `docs/catalogue-n+1-naif.png` | 7.2 — catalogue, version naïve (7 requêtes) |
-| `docs/catalogue-n+1-corrige.png` | 7.2 — catalogue, version corrigée (2 requêtes) |
-| `docs/cycle-json-apres.png` | 7.3 — test vert après `@JsonbTransient` |
+Test de charge — GET /api/livres authentifié, 100 req/s pendant 30 s (k6, local) :
 
-![Catalogue corrigé](docs/catalogue-n+1-corrige.png)
+p50	p95	p99	erreurs
+3,53 ms	7,95 ms	16,75 ms	0 % (3001/3001)
 
----
+Le max de 11 s correspond à la première requête (login du setup()) qui a déclenché le démarrage d'Hibernate juste après le redémarrage de Tomcat ; c'est pourquoi on raisonne en percentiles et non en moyenne.
 
-## 8. Problèmes rencontrés et solutions
-
-| Problème | Cause | Solution |
-|---|---|---|
-| `ClassNotFoundException: jakarta.persistence…` sur Tomcat | le sujet met `jakarta.persistence-api` en `provided`, mais Tomcat n'est pas un serveur Jakarta EE complet et ne fournit pas JPA | dépendance en scope `compile` |
-| `${env.DB_URL}` non remplacé | Hibernate ne résout pas les variables d'environnement dans `persistence.xml` | `JpaUtil` lit `System.getenv` et passe les propriétés à `createEntityManagerFactory` |
-| `ClassNotFoundException: jakarta.validation.Validation` | Eclipse a retiré `Maven Dependencies` du Deployment Assembly après un *Maven → Update Project* | ré-ajout via Properties → Deployment Assembly |
-| `JsonbException: org.eclipse.yasson.JsonBindingProvider not found` au démarrage d'Hibernate | Hibernate 6 cherche une implémentation JSON-B, que Tomcat ne fournit pas | ajout de `org.eclipse:yasson` |
-| « Publishing failed… could not delete » | fichiers du workspace verrouillés par la synchronisation OneDrive | arrêt de Tomcat, pause de OneDrive, *Clean*, redémarrage |
-| Avertissement Mockito « self-attaching » | Mockito s'attache dynamiquement à la JVM | sans conséquence sur les tests |
-| Test `EmpruntServiceTest` du sujet | il mocke les repositories, alors que `EmpruntService` utilise directement l'`EntityManager` (verrou pessimiste) | tests du service faits sur `LivreService` ; `EmpruntService` vérifié par les logs SQL |
+9. Problèmes rencontrés et solutions
+Problème	Cause	Solution
+Branche de travail basée sur main (TP1) au lieu de jpa	GitHub Desktop propose main par défaut à la création d'une branche	Nouvelle branche tp3 créée explicitement depuis jpa
+ClassNotFoundException (org.slf4j.Logger…) au démarrage de Tomcat	après chaque Maven → Update Project, Eclipse retire Maven Dependencies du Deployment Assembly	ré-ajout via Properties → Deployment Assembly ; vérification après chaque modification du pom.xml
+« Publishing failed »	JAR verrouillés par Tomcat en marche et la synchronisation OneDrive	arrêter Tomcat avant Update Project, pause OneDrive, Clean
+Erreur 500 si q est absent dans /api/params/query (code du sujet)	Map.of refuse les valeurs null	@DefaultValue("")
+@Valid ignoré	Jersey n'active Bean Validation qu'avec jersey-bean-validation	dépendance ajoutée
+Erreurs en pages HTML Tomcat avec stack trace (500 sur double retour)	aucune gestion centralisée des exceptions	8 ExceptionMapper, format JSON unique, stack trace seulement dans les logs
+@Inject LivreService non résolu	HK2 ne connaît pas les classes non déclarées	AbstractBinder dans JerseyConfig
+JSON mal formé → 500	Jersey emballe la JsonbException	ErreurInterneMapper parcourt la chaîne des causes → 400
+@RolesAllowed sans effet	annotation ignorée sans RolesAllowedDynamicFeature	enregistrée dans JerseyConfig
+Tokens invalides après redémarrage	TokenStore en mémoire	comportement attendu (question 5.1) : se reconnecter
+Violation de clé étrangère en vidant la base de test	em.remove() est différé au commit alors qu'un DELETE JPQL part immédiatement	em.flush() entre la suppression des utilisateurs et celle des étudiants
+JpaUtil lié à PostgreSQL et aux variables d'environnement	factory créée en dur sur bibliotechPU	propriété système bibliotech.persistence.unit → bibliotechTestPU (H2) dans les tests
+Tests REST en 404	le conteneur HTTP du JDK applique déjà @ApplicationPath("/api") → /api/api/...	serveur de test démarré à la racine /
+Alerte du pare-feu Windows pendant mvn verify	le serveur HTTP des tests d'intégration ouvre un port	accès réseau refusé : inutile, les tests n'utilisent que localhost
+Logs de nos classes hors du format JSON	java.util.logging ne passe pas par Logback	migration vers SLF4J (LoggerFactory) + champs structurés kv(...)
+10. Livrables
+Code : branche tp3 de ce dépôt
+SQL : sql/schema.sql, sql/securite.sql (tables utilisateur, utilisateur_role, 1 admin + 2 étudiants, colonne version)
+JAAS : src/main/resources/jaas.conf, DbLoginModule, TokenLoginModule, UserPrincipal, RolePrincipal, POST /api/login, JaasAuthFilter
+Tests : src/test/java (unitaires *Test, intégration *IT)
+Requêtes : bibliotech-api.http
+Preuves : dossier docs/
