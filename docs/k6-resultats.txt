@@ -1,0 +1,57 @@
+
+         /\      Grafana   /‾‾/
+    /\  /  \     |\  __   /  /
+   /  \/    \    | |/ /  /   ‾‾\
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/
+
+
+     execution: local
+        script: loadtest\livres.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 100 max VUs, 1m0s max duration (incl. graceful stop):
+              * lecture_catalogue: 100.00 iterations/s for 30s (maxVUs: 20-100, gracefulStop: 30s)
+
+
+
+  █ THRESHOLDS
+
+    http_req_duration
+    ✓ 'p(95)<500' p(95)=7.95ms
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+
+
+  █ TOTAL RESULTS
+
+    checks_total.......: 3001    72.963585/s
+    checks_succeeded...: 100.00% 3001 out of 3001
+    checks_failed......: 0.00%   0 out of 3001
+
+    ✓ login 200
+    ✓ statut 200
+
+    HTTP
+    http_req_duration..............: avg=11.32ms min=1.39ms med=3.53ms p(95)=7.95ms p(99)=16.75ms max=11.11s
+      { expected_response:true }...: avg=11.32ms min=1.39ms med=3.53ms p(95)=7.95ms p(99)=16.75ms max=11.11s
+    http_req_failed................: 0.00%  0 out of 3001
+    http_reqs......................: 3001   72.963585/s
+
+    EXECUTION
+    dropped_iterations.............: 1      0.024313/s
+    iteration_duration.............: avg=7.74ms  min=1.82ms med=3.57ms p(95)=7.99ms p(99)=16.66ms max=1.18s
+    iterations.....................: 3000   72.939272/s
+    vus............................: 0      min=0         max=7
+    vus_max........................: 21     min=20        max=21
+
+    NETWORK
+    data_received..................: 2.7 MB 67 kB/s
+    data_sent......................: 474 kB 12 kB/s
+
+
+
+
+running (0m41.1s), 000/021 VUs, 3000 complete and 0 interrupted iterations
+lecture_catalogue ✓ [==============================] 000/021 VUs  30s  100.00 iters/s
