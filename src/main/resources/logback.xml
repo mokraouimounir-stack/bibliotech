@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Exercice 9 : logs STRUCTURÉS en JSON (une ligne JSON par événement).
+  Avantage : un outil de centralisation (ELK, Loki, Datadog...) peut filtrer et agréger
+  par champ (niveau, logger, message, thread, horodatage) au lieu de parser du texte libre.
+-->
+<configuration>
+
+    <appender name="JSON" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+            <!-- champ fixe ajouté à chaque ligne : utile quand plusieurs applis écrivent au même endroit -->
+            <customFields>{"application":"bibliotech"}</customFields>
+        </encoder>
+    </appender>
+
+    <!-- Bibliothèques : seulement les avertissements et erreurs (sinon des milliers de lignes) -->
+    <logger name="org.hibernate" level="WARN"/>
+    <logger name="org.glassfish" level="WARN"/>
+    <logger name="io.swagger" level="WARN"/>
+
+    <!-- Notre code : INFO (connexions, erreurs internes...) -->
+    <logger name="com.bibliotech" level="INFO"/>
+
+    <root level="INFO">
+        <appender-ref ref="JSON"/>
+    </root>
+</configuration>

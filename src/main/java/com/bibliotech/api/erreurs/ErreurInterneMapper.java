@@ -5,15 +5,17 @@ import jakarta.persistence.OptimisticLockException;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.ext.ExceptionMapper;
 import jakarta.ws.rs.ext.Provider;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.UUID;
-import java.util.logging.Level;
-import java.util.logging.Logger;
+
+import static net.logstash.logback.argument.StructuredArguments.kv;
 
 /**
  * Filet de sécurité : TOUTE exception non prévue -> 500 en JSON.
  * - la stack trace est écrite dans les logs du SERVEUR (jamais envoyée au client) ;
- * - le client reçoit un identifiant d'erreur pour la retrouver dans les logs.
+ * - le client reçoit un identifiant d'erreur pour la retrouver dans les logs (champ "idErreur").
  * Cas particuliers détectés dans la chaîne des causes :
  * - JSON mal formé (JsonbException)                 -> 400
  * - OptimisticLockException emballée par le commit  -> 409
@@ -21,7 +23,7 @@ import java.util.logging.Logger;
 @Provider
 public class ErreurInterneMapper implements ExceptionMapper<Throwable> {
 
-    private static final Logger LOG = Logger.getLogger(ErreurInterneMapper.class.getName());
+    private static final Logger LOG = LoggerFactory.getLogger(ErreurInterneMapper.class);
 
     @Override
     public Response toResponse(Throwable ex) {
@@ -36,7 +38,8 @@ public class ErreurInterneMapper implements ExceptionMapper<Throwable> {
         }
 
         String idErreur = UUID.randomUUID().toString();
-        LOG.log(Level.SEVERE, "Erreur interne " + idErreur, ex);          // stack trace : côté serveur seulement
+        // le dernier argument (ex) est une exception : Logback ajoute la stack trace dans le champ "stack_trace"
+        LOG.error("Erreur interne {}", kv("idErreur", idErreur), ex);
         return ErreurJson.reponse(Response.Status.INTERNAL_SERVER_ERROR,
                 "Erreur interne. Référence : " + idErreur);
     }

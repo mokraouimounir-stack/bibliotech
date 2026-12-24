@@ -12,6 +12,8 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import javax.security.auth.Subject;
 import javax.security.auth.login.LoginContext;
@@ -19,16 +21,18 @@ import javax.security.auth.login.LoginException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.logging.Logger;
+
+import static net.logstash.logback.argument.StructuredArguments.kv;
 
 /**
  * POST /api/login : authentification par JAAS (DbLoginModule), puis émission d'un token.
  * Le serveur ne crée AUCUNE session HTTP : le client renverra le token à chaque requête.
+ * Logs : uniquement le login et le résultat ; JAMAIS le mot de passe ni le token (question B.2).
  */
 @Path("/login")
 public class AuthResource {
 
-    private static final Logger LOG = Logger.getLogger(AuthResource.class.getName());
+    private static final Logger LOG = LoggerFactory.getLogger(AuthResource.class);
 
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
@@ -48,7 +52,8 @@ public class AuthResource {
             List<String> roles = subject.getPrincipals(RolePrincipal.class).stream()
                     .map(RolePrincipal::getName).sorted().toList();
 
-            LOG.info("Connexion réussie : " + user.getName());     // jamais le mot de passe ni le token dans les logs
+            // kv(...) = champ JSON séparé dans le log : {"message":"Connexion réussie login=alice", "login":"alice", ...}
+            LOG.info("Connexion réussie {} {}", kv("login", user.getName()), kv("evenement", "LOGIN_OK"));
 
             Map<String, Object> corps = new LinkedHashMap<>();
             corps.put("token", token);
@@ -58,7 +63,7 @@ public class AuthResource {
             return Response.ok(corps).build();
 
         } catch (LoginException e) {
-            LOG.info("Échec de connexion pour le login '" + req.login() + "'");
+            LOG.warn("Échec de connexion {} {}", kv("login", req.login()), kv("evenement", "LOGIN_KO"));
             // Message volontairement vague : on ne dit pas si c'est le login ou le mot de passe qui est faux
             return ErreurJson.reponse(401, "Unauthorized", "auth failed", null);
         }

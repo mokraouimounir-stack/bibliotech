@@ -1,0 +1,29 @@
+{"@timestamp":"2026-12-24T23:21:03.3204424+01:00","@version":"1","message":"HHH10001002: Using built-in connection pool (not intended for production use)","logger_name":"org.hibernate.orm.connections.pooling","thread_name":"http-nio-8080-exec-1","level":"WARN","level_value":30000,"application":"bibliotech"}
+{"@timestamp":"2026-12-24T23:21:04.1958571+01:00","@version":"1","message":"HHH90000025: PostgreSQLDialect does not need to be specified explicitly using 'hibernate.dialect' (remove the property setting and it will be selected by default)","logger_name":"org.hibernate.orm.deprecation","thread_name":"http-nio-8080-exec-1","level":"WARN","level_value":30000,"application":"bibliotech"}
+Hibernate: 
+    select
+        u1_0.id,
+        u1_0.actif,
+        e1_0.id,
+        e1_0.email,
+        e1_0.nom,
+        e1_0.numero_etudiant,
+        e1_0.prenom,
+        u1_0.login,
+        u1_0.password 
+    from
+        utilisateur u1_0 
+    left join
+        etudiant e1_0 
+            on e1_0.id=u1_0.etudiant_id 
+    where
+        u1_0.login=?
+Hibernate: 
+    select
+        r1_0.utilisateur_id,
+        r1_0.role 
+    from
+        utilisateur_role r1_0 
+    where
+        r1_0.utilisateur_id=?
+{"@timestamp":"2026-12-24T23:21:11.156875+01:00","@version":"1","message":"Échec de connexion login=alice evenement=LOGIN_KO","logger_name":"com.bibliotech.api.AuthResource","thread_name":"http-nio-8080-exec-1","level":"WARN","level_value":30000,"login":"alice","evenement":"LOGIN_KO","application":"bibliotech"}

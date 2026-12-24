@@ -3,11 +3,14 @@ package com.bibliotech.security;
 import jakarta.servlet.ServletContextEvent;
 import jakarta.servlet.ServletContextListener;
 import jakarta.servlet.annotation.WebListener;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import javax.security.auth.login.Configuration;
 import java.net.URL;
 import java.nio.file.Paths;
-import java.util.logging.Logger;
+
+import static net.logstash.logback.argument.StructuredArguments.kv;
 
 /**
  * Charge la configuration JAAS (jaas.conf) au démarrage de l'application.
@@ -16,7 +19,7 @@ import java.util.logging.Logger;
 @WebListener
 public class JaasInitializer implements ServletContextListener {
 
-    private static final Logger LOG = Logger.getLogger(JaasInitializer.class.getName());
+    private static final Logger LOG = LoggerFactory.getLogger(JaasInitializer.class);
 
     @Override
     public void contextInitialized(ServletContextEvent sce) {
@@ -38,6 +41,6 @@ public class JaasInitializer implements ServletContextListener {
         if (!ok) {
             throw new IllegalStateException("jaas.conf chargé mais entrées BiblioTechLogin/BiblioTechToken absentes");
         }
-        LOG.info("JAAS : configuration chargée (BiblioTechLogin, BiblioTechToken) depuis " + chemin);
+        LOG.info("JAAS : configuration chargée (BiblioTechLogin, BiblioTechToken) {}", kv("fichier", chemin));
     }
 }
