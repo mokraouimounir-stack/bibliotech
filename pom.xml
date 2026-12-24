@@ -134,6 +134,20 @@
             <version>5.0.0</version>
             <scope>test</scope>
         </dependency>
+        <!-- Exercice 8 : tests d'API REST (vraies requêtes HTTP) -->
+        <dependency>
+            <groupId>io.rest-assured</groupId>
+            <artifactId>rest-assured</artifactId>
+            <version>5.5.0</version>
+            <scope>test</scope>
+        </dependency>
+        <!-- Exercice 8 : petit serveur HTTP du JDK pour démarrer l'API pendant les tests (sans Tomcat) -->
+        <dependency>
+            <groupId>org.glassfish.jersey.containers</groupId>
+            <artifactId>jersey-container-jdk-http</artifactId>
+            <version>${jersey.version}</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
