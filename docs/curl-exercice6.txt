@@ -1,0 +1,38 @@
+C:\Users\mokra>curl -s -X POST http://localhost:8080/bibliotech/api/login -H "Content-Type: application/json" -d "{\"login\":\"alice\",\"password\":\"secret\"}"
+{"token":"DFQBJ5uFT9WvtoDJJF0L48Z687OUc7s3hCNLkYJluPo","expiresIn":3600,"user":"alice","roles":["USER"]}
+C:\Users\mokra>curl -s -X POST http://localhost:8080/bibliotech/api/login -H "Content-Type: application/json" -d "{\"login\":\"admin\",\"password\":\"secret\"}"
+{"token":"9jqrqsRmXdooo-oBHB47rFyB3OlKeT7fy0p2RfWxgZ8","expiresIn":3600,"user":"admin","roles":["ADMIN","USER"]}
+
+C:\Users\mokra>curl -i http://localhost:8080/bibliotech/api/emprunts -H "Authorization: Bearer %ALICE%"
+HTTP/1.1 200
+Content-Type: application/json
+
+[{"dateEmprunt":"2026-12-17","dateRetourEffective":"2026-12-17","dateRetourPrevue":"2026-12-31","etudiantId":1,"etudiantNumero":"ET123456","id":11,"livreId":4,"livreTitre":"Design Patterns","statut":"RENDU"},{"dateEmprunt":"2026-12-15","dateRetourEffective":"2026-12-15","dateRetourPrevue":"2026-12-29","etudiantId":1,"etudiantNumero":"ET123456","id":8,"livreId":4,"livreTitre":"Design Patterns","statut":"RENDU"},{"dateEmprunt":"2026-12-07","dateRetourEffective":"2026-12-07","dateRetourPrevue":"2026-12-21","etudiantId":1,"etudiantNumero":"ET123456","id":4,"livreId":1,"livreTitre":"Effective Java","statut":"RENDU"},{"dateEmprunt":"2026-11-04","dateRetourEffective":"2026-12-15","dateRetourPrevue":"2026-11-18","etudiantId":1,"etudiantNumero":"ET123456","id":1,"livreId":2,"livreTitre":"Clean Code","statut":"RENDU"}]
+
+C:\Users\mokra>curl -i http://localhost:8080/bibliotech/api/emprunts/9 -H "Authorization: Bearer %ALICE%"
+HTTP/1.1 403
+{"status":403,"error":"Forbidden","message":"Vous ne pouvez pas consulter l'emprunt d'un autre étudiant.","timestamp":"2026-12-17T16:36:29.690239200Z"}
+
+C:\Users\mokra>curl -i -X POST http://localhost:8080/bibliotech/api/emprunts -H "Authorization: Bearer %ALICE%" -H "Content-Type: application/json" -d "{\"livreId\":4,\"etudiantId\":2,\"dureeJours\":14}"
+HTTP/1.1 403
+{"status":403,"error":"Forbidden","message":"Un USER ne peut emprunter que pour lui-même.","timestamp":"2026-12-17T16:36:36.652754400Z"}
+
+C:\Users\mokra>curl -i -X POST http://localhost:8080/bibliotech/api/emprunts -H "Authorization: Bearer %ALICE%" -H "Content-Type: application/json" -d "{\"livreId\":4,\"etudiantId\":1,\"dureeJours\":14}"
+HTTP/1.1 201
+Location: http://localhost:8080/bibliotech/api/emprunts/13
+
+C:\Users\mokra>curl -i -X POST http://localhost:8080/bibliotech/api/emprunts/9/retour -H "Authorization: Bearer %ALICE%"
+HTTP/1.1 403
+{"status":403,"error":"Forbidden","message":"Vous ne pouvez pas rendre l'emprunt d'un autre étudiant.","timestamp":"2026-12-17T16:36:48.752927900Z"}
+
+C:\Users\mokra>curl -i -X POST http://localhost:8080/bibliotech/api/emprunts/13/retour -H "Authorization: Bearer %ALICE%"
+HTTP/1.1 200
+{"dateEmprunt":"2026-12-17","dateRetourEffective":"2026-12-17","dateRetourPrevue":"2026-12-31","etudiantId":1,"etudiantNumero":"ET123456","id":13,"livreId":4,"livreTitre":"Design Patterns","statut":"RENDU"}
+
+C:\Users\mokra>curl -i http://localhost:8080/bibliotech/api/emprunts -H "Authorization: Bearer %ADMIN%"
+HTTP/1.1 200
+(10 emprunts de tous les étudiants : etudiantId 1, 2 et 3)
+
+C:\Users\mokra>curl -i -X POST http://localhost:8080/bibliotech/api/emprunts/12/retour -H "Authorization: Bearer %ADMIN%"
+HTTP/1.1 200
+{"dateEmprunt":"2026-12-17","dateRetourEffective":"2026-12-17","dateRetourPrevue":"2026-12-24","etudiantId":2,"etudiantNumero":"ET234567","id":12,"livreId":1,"livreTitre":"Effective Java","statut":"RENDU"}
